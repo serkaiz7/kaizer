@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07090E" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>KAISER — Camera &amp; Video Cue Scanner</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            bg: '#07090E',
+            card: '#10141F',
+            cardSoft: '#171E2E',
+            line: '#232D42',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: #07090E;
+      color: #F1F5F9;
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .app-shell {
+      height: 100vh;
+      height: 100dvh;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .mirror-x { transform: scaleX(-1); }
+    .finding-glow {
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.55), 0 0 22px rgba(245, 158, 11, 0.14);
+    }
+    .pip-panel {
+      animation: pipSlide 160ms ease-out;
+    }
+    @keyframes pipSlide {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #263148; border-radius: 99px; }
+  </style>
+</head>
+<body class="bg-bg text-slate-100">
+
+  <div class="app-shell flex flex-col max-w-lg mx-auto relative overflow-hidden">
+
+    <!-- 1. COMPACT TOP BAR (KAISER BRANDING) -->
+    <header class="shrink-0 bg-bg/95 backdrop-blur-md border-b border-line px-3 py-2 flex items-center justify-between gap-2 z-30">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500/25 to-emerald-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
+          <i data-lucide="scan-face" class="w-4 h-4 text-cyan-300"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold tracking-[0.22em] text-white leading-none uppercase">KAISER</h1>
+          <p id="statusSubtitle" class="text-[10px] font-mono text-slate-400 mt-0.5 truncate">Cue &amp; Motion Scanner</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <input id="videoFileInput" type="file" accept="video/*" class="hidden" />
+        <button id="btnUploadTop" type="button" class="min-h-[34px] px-2.5 rounded-xl bg-cardSoft hover:bg-slate-800 border border-line text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer" title="Upload a video">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span class="hidden sm:inline">Upload</span>
+        </button>
+        <button id="btnFlipCamera" type="button" class="hidden min-h-[34px] px-2.5 rounded-xl bg-cardSoft hover:bg-slate-800 border border-line text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer" title="Switch Front / Rear Camera">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>Flip</span>
+        </button>
+        <button id="btnOpenResearch" type="button" class="min-h-[34px] px-2.5 rounded-xl bg-cardSoft hover:bg-slate-800 border border-line text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>Science</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. MAIN ZERO-SCROLL STAGE (VIDEO ON TOP + NON-BLOCKING PIP DOCK BELOW) -->
+    <main class="flex-1 min-h-0 flex flex-col px-3 pt-2.5 pb-2 gap-2 relative overflow-hidden">
+
+      <!-- LIVE CAMERA / VIDEO VIEWPORT (Always unobstructed!) -->
+      <section id="viewportCard" class="relative w-full flex-1 min-h-[210px] rounded-2xl overflow-hidden bg-black border border-line shadow-2xl transition-all duration-200">
+        <video id="cameraVideo" class="w-full h-full object-cover hidden" playsinline autoplay muted></video>
+        <video id="uploadedVideo" class="w-full h-full object-contain bg-black hidden" playsinline crossorigin="anonymous"></video>
+        <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full block cursor-crosshair"></canvas>
+
+        <!-- Top-Left Stacked Badges -->
+        <div class="absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1 max-w-[66%] pointer-events-none">
+          <div id="verdictPill" class="px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-emerald-500/40 flex items-center gap-1.5">
+            <span id="verdictDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="verdictLabel" class="text-[10px] font-mono font-bold tracking-wider uppercase text-emerald-300 truncate">READY</span>
+          </div>
+          <div class="flex items-center gap-1 flex-wrap">
+            <span id="trackerModeBadge" class="hidden px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-cyan-500/40 text-[9px] font-mono font-semibold text-cyan-300">
+              AI TRACKING
+            </span>
+            <span id="baselineBadge" class="hidden px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-emerald-500/35 text-[9px] font-mono text-emerald-300">
+              BASELOCK
+            </span>
+            <span id="recBadge" class="hidden px-2 py-0.5 rounded-full bg-rose-600/90 border border-rose-400/60 text-[9px] font-mono font-bold text-white inline-flex items-center gap-1 tabular-nums">
+              <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+              <span id="recTimer">REC 00:00</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Top-Right Live Score Badge -->
+        <div class="absolute top-2.5 right-2.5 z-10 px-2.5 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-white/15 text-right pointer-events-none">
+          <div class="text-[8px] font-mono uppercase tracking-widest text-slate-400 leading-none">LOAD INDEX</div>
+          <div id="scoreOverlay" class="text-base font-mono font-bold text-white tabular-nums leading-tight">--%</div>
+        </div>
+
+        <!-- Live Highlighted Finding Callout Pill on Video -->
+        <div id="videoFindingBanner" class="hidden absolute inset-x-2.5 bottom-10 z-10 px-2.5 py-1.5 rounded-xl bg-amber-950/90 backdrop-blur-md border border-amber-400/60 flex items-center justify-between gap-2 pointer-events-none">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+            <span id="videoFindingText" class="text-[10px] font-mono font-bold text-amber-200 truncate">FINDING · PITCH SPIKE</span>
+          </div>
+          <span id="videoFindingVal" class="text-[10px] font-mono font-bold text-white shrink-0 tabular-nums">+18%</span>
+        </div>
+
+        <!-- Calibration Prompt Banner -->
+        <div id="calibrationBanner" class="hidden absolute inset-x-3 top-14 z-20 p-2.5 rounded-xl bg-cyan-950/92 backdrop-blur-md border border-cyan-400/50 text-center">
+          <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-300">
+            RECORDING BASELINE · <span id="calCountdown" class="tabular-nums">10s</span>
+          </div>
+          <p id="calPromptText" class="text-xs font-semibold text-white mt-0.5">Ask: "What is your full name?"</p>
+          <div class="w-full h-1.5 bg-black/50 rounded-full overflow-hidden mt-1.5">
+            <div id="calProgressBar" class="h-full bg-cyan-400 transition-all duration-100" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Idle / Start Overlay -->
+        <div id="cameraStartOverlay" class="absolute inset-0 z-20 bg-gradient-to-b from-slate-950/88 via-slate-950/84 to-slate-950/96 flex flex-col items-center justify-center p-4 text-center">
+          <div class="w-11 h-11 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center mb-2">
+            <i data-lucide="video" class="w-5 h-5 text-cyan-300"></i>
+          </div>
+          <h2 class="text-base font-bold tracking-wide text-white">KAISER Live &amp; Video Scan</h2>
+          <p id="cameraOverlayMsg" class="text-xs text-slate-300 max-w-xs mt-1 leading-relaxed">
+            478-point auto-aligning face tracking with zero-scroll floating PiP details and annotated video export.
+          </p>
+          <div class="mt-3.5 flex flex-wrap items-center justify-center gap-2 w-full">
+            <button id="btnStartCamera" type="button" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer shadow-lg shadow-emerald-500/20">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              <span>Start Live Camera</span>
+            </button>
+            <button id="btnUploadStart" type="button" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/45 text-cyan-200 font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Upload Video</span>
+            </button>
+            <button id="btnStartDemo" type="button" class="min-h-[40px] px-3 py-2 rounded-xl bg-cardSoft hover:bg-slate-800 border border-line text-slate-200 font-semibold text-xs inline-flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+              <span>Try Demo Mode</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Live Mini Waveform Strip inside Viewport -->
+        <div class="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-3 pt-4 pb-1.5 pointer-events-none">
+          <canvas id="waveCanvas" class="w-full h-7 block"></canvas>
+        </div>
+      </section>
+
+      <!-- UPLOADED VIDEO SEEK BAR (Compact, visible only in Video Mode) -->
+      <section id="videoPlaybackBar" class="hidden shrink-0 bg-card border border-cyan-500/35 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+        <button id="btnVidPlayPause" type="button" class="min-h-[32px] min-w-[32px] rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center transition cursor-pointer shrink-0">
+          <i id="iconVidPlay" data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+        </button>
+        <input id="vidSeekBar" type="range" min="0" max="100" value="0" step="0.1" class="flex-1 accent-cyan-400 cursor-pointer" />
+        <span id="vidTimeLabel" class="text-[10px] font-mono text-slate-300 tabular-nums shrink-0">00:00 / 00:00</span>
+      </section>
+
+      <!-- DEMO SIMULATION BAR (Compact, visible only in Demo Mode) -->
+      <section id="demoControlsBar" class="hidden shrink-0 bg-card border border-amber-500/35 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2">
+        <span class="text-[11px] font-mono font-bold text-amber-300 uppercase">Demo Sim</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btnSimCalm" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold cursor-pointer">Calm</button>
+          <button id="btnSimStress" type="button" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-semibold cursor-pointer">Spike</button>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- FLOATING PIP DOCK AREA (Hovers below video — ZERO video blocking, ZERO scrolling!) -->
+      <!-- ================================================================ -->
+      <section id="pipDockWrapper" class="hidden shrink-0 pip-panel bg-card/95 backdrop-blur-md border border-cyan-500/40 rounded-2xl p-2.5 shadow-2xl max-h-[35vh] flex flex-col overflow-hidden">
+        <!-- PiP Header Bar -->
+        <div class="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-line shrink-0">
+          <span id="pipPanelTitle" class="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-cyan-300">
+            FACE MOTION TRACKING
+          </span>
+          <button id="btnClosePip" type="button" class="p-1 rounded-lg bg-cardSoft hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer" title="Minimize PiP">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- PiP TAB 1: FACE TRACKING DUAL CROPS -->
+        <div id="pipTabFace" class="hidden grid grid-cols-2 gap-2">
+          <div class="bg-bg border border-line rounded-xl overflow-hidden">
+            <div class="relative h-20 bg-black">
+              <canvas id="eyeCropCanvas" width="220" height="100" class="w-full h-full object-cover block"></canvas>
+              <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[8px] font-mono uppercase text-cyan-300 border border-cyan-500/30">EYE TILT</span>
+            </div>
+            <div class="px-2 py-1 flex items-center justify-between bg-cardSoft border-t border-line">
+              <span class="text-[9px] font-mono text-slate-400">Pupil Axis</span>
+              <span id="eyeTiltVal" class="text-[11px] font-mono font-bold text-white tabular-nums">0°</span>
+            </div>
+          </div>
+
+          <div class="bg-bg border border-line rounded-xl overflow-hidden">
+            <div class="relative h-20 bg-black">
+              <canvas id="mouthCropCanvas" width="220" height="100" class="w-full h-full object-cover block"></canvas>
+              <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[8px] font-mono uppercase text-amber-300 border border-amber-500/30">MOUTH</span>
+            </div>
+            <div class="px-2 py-1 flex items-center justify-between bg-cardSoft border-t border-line">
+              <span class="text-[9px] font-mono text-slate-400">Velocity</span>
+              <span id="mouthVelVal" class="text-[11px] font-mono font-bold text-white tabular-nums">0.0 px/fr</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PiP TAB 2: HIGHLIGHTED FINDINGS -->
+        <div id="pipTabFindings" class="hidden flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+          <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 shrink-0">
+            <span>This cue cannot establish deception.</span>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none text-amber-300">
+              <input id="chkAutoHighlight" type="checkbox" checked class="accent-amber-500 cursor-pointer" />
+              <span>Auto-Flag</span>
+            </label>
+          </div>
+          <div id="activeFindingBox" class="hidden p-2 rounded-xl bg-amber-500/10 border border-amber-500/40 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <span id="activeFindingBadge" class="text-[10px] font-mono font-bold uppercase text-amber-300 truncate">FINDING 01</span>
+              <span id="activeFindingTime" class="text-[10px] font-mono text-slate-300 tabular-nums">00:00</span>
+            </div>
+            <p id="activeFindingDesc" class="text-[11px] text-slate-100 leading-snug mt-0.5"></p>
+          </div>
+          <div id="findingsList" class="flex-1 min-h-0 overflow-y-auto space-y-1">
+            <p class="text-[11px] text-slate-500 text-center py-2">Pitch spikes, pauses (&lt; -40 dBFS), and motion surges appear here.</p>
+          </div>
+        </div>
+
+        <!-- PiP TAB 3: LIVE 2x2 SENSOR METRICS -->
+        <div id="pipTabMetrics" class="hidden grid grid-cols-2 gap-2">
+          <div class="bg-bg border border-line rounded-xl p-2">
+            <div class="text-[9px] font-mono uppercase text-slate-400">VOICE PITCH</div>
+            <div class="flex items-baseline gap-1">
+              <span id="metricPitch" class="text-lg font-mono font-bold text-white tabular-nums">--</span>
+              <span class="text-[10px] font-mono text-slate-400">Hz</span>
+            </div>
+            <div id="metricPitchDelta" class="text-[10px] font-mono text-slate-400 tabular-nums truncate">Base: -- Hz</div>
+          </div>
+
+          <div class="bg-bg border border-line rounded-xl p-2">
+            <div class="text-[9px] font-mono uppercase text-slate-400">PAUSE / AUDIO</div>
+            <div class="flex items-baseline gap-1">
+              <span id="metricDbfs" class="text-lg font-mono font-bold text-white tabular-nums">--</span>
+              <span class="text-[10px] font-mono text-slate-400">dBFS</span>
+            </div>
+            <div id="metricPause" class="text-[10px] font-mono text-slate-400 tabular-nums">Pause: 0.0 s</div>
+          </div>
+
+          <div class="bg-bg border border-line rounded-xl p-2">
+            <div class="text-[9px] font-mono uppercase text-slate-400">FACE MOTION</div>
+            <div class="flex items-baseline gap-1">
+              <span id="metricMotion" class="text-lg font-mono font-bold text-white tabular-nums">--</span>
+              <span class="text-[10px] font-mono text-slate-400">px/fr</span>
+            </div>
+            <div id="metricMotionBase" class="text-[10px] font-mono text-slate-400 tabular-nums">Base: -- px/fr</div>
+          </div>
+
+          <div class="bg-bg border border-line rounded-xl p-2">
+            <div class="text-[9px] font-mono uppercase text-slate-400">EYE ACTIVITY</div>
+            <div class="flex items-baseline gap-1">
+              <span id="metricEye" class="text-lg font-mono font-bold text-white tabular-nums">--</span>
+              <span class="text-[10px] font-mono text-slate-400">/min</span>
+            </div>
+            <div id="metricEyeStatus" class="text-[10px] font-mono text-slate-400">Blink / eye-zone</div>
+          </div>
+        </div>
+
+        <!-- PiP TAB 4: Q&A SESSION LOG -->
+        <div id="pipTabLog" class="hidden flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input id="questionInput" type="text" placeholder="Question label..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-bg border border-line text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500" />
+            <button id="btnExportLog" type="button" class="px-2 py-1.5 rounded-lg bg-cardSoft hover:bg-slate-800 border border-line text-[10px] font-mono text-slate-200 cursor-pointer">Export</button>
+            <button id="btnClearLog" type="button" class="px-2 py-1.5 rounded-lg bg-cardSoft hover:bg-slate-800 border border-line text-[10px] font-mono text-slate-400 cursor-pointer">Clear</button>
+          </div>
+          <div id="sessionLogList" class="flex-1 min-h-0 overflow-y-auto space-y-1.5">
+            <p class="text-[11px] text-slate-500 text-center py-2">Tap <strong class="text-slate-300">Log Answer</strong> to save a timestamped snapshot.</p>
+          </div>
+        </div>
+
+        <!-- PiP TAB 5: RECORDED RESULT VIDEO DOWNLOAD -->
+        <div id="pipTabClip" class="hidden flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <p id="recordedMeta" class="text-[11px] font-mono text-emerald-300 truncate">No clip recorded yet</p>
+            <a id="btnDownloadRecorded" href="#pipTabClip" download="kaiser_result.webm" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1 shrink-0 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Download</span>
+            </a>
+          </div>
+          <video id="recordedPreview" controls playsinline class="w-full flex-1 min-h-0 rounded-xl bg-black border border-line max-h-36"></video>
+        </div>
+      </section>
+
+      <!-- 3. COMPACT STRESS BAR + FLOATING PIP SIDE-RAIL LAUNCHER -->
+      <section class="shrink-0 bg-card border border-line rounded-xl px-3 py-2 flex items-center justify-between gap-2.5">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+            <span class="text-slate-400 uppercase tracking-wider">LOAD</span>
+            <span id="meterStatusText" class="font-bold text-slate-200 tabular-nums truncate">Waiting for feed</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-bg border border-line overflow-hidden">
+            <div id="stressBar" class="h-full rounded-full bg-emerald-400 transition-all duration-150" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Floating Side-Style PiP Quick Toggle Rail (Never blocks video, zero scrolling!) -->
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btnPipFace" type="button" data-pip="face" class="pip-btn min-h-[36px] px-2 rounded-lg bg-cardSoft hover:bg-slate-800 border border-line text-cyan-300 text-[10px] font-mono font-bold flex flex-col items-center justify-center transition cursor-pointer" title="Eye & Mouth PiP">
+            <i data-lucide="scan-eye" class="w-3.5 h-3.5"></i>
+            <span class="text-[8px] leading-none mt-0.5">FACE</span>
+          </button>
+          <button id="btnPipFindings" type="button" data-pip="findings" class="pip-btn relative min-h-[36px] px-2 rounded-lg bg-cardSoft hover:bg-slate-800 border border-line text-amber-300 text-[10px] font-mono font-bold flex flex-col items-center justify-center transition cursor-pointer" title="Highlighted Findings PiP">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span class="text-[8px] leading-none mt-0.5">CUES</span>
+            <span id="findingsCountDot" class="hidden absolute -top-1 -right-1 min-w-[14px] h-[14px] px-1 rounded-full bg-amber-500 text-slate-950 text-[8px] font-mono font-bold flex items-center justify-center tabular-nums">0</span>
+          </button>
+          <button id="btnPipMetrics" type="button" data-pip="metrics" class="pip-btn min-h-[36px] px-2 rounded-lg bg-cardSoft hover:bg-slate-800 border border-line text-emerald-300 text-[10px] font-mono font-bold flex flex-col items-center justify-center transition cursor-pointer" title="Live Metrics PiP">
+            <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+            <span class="text-[8px] leading-none mt-0.5">DATA</span>
+          </button>
+          <button id="btnPipLog" type="button" data-pip="log" class="pip-btn min-h-[36px] px-2 rounded-lg bg-cardSoft hover:bg-slate-800 border border-line text-violet-300 text-[10px] font-mono font-bold flex flex-col items-center justify-center transition cursor-pointer" title="Q&A Log PiP">
+            <i data-lucide="list" class="w-3.5 h-3.5"></i>
+            <span class="text-[8px] leading-none mt-0.5">LOG</span>
+          </button>
+          <button id="btnPipClip" type="button" data-pip="clip" class="pip-btn hidden min-h-[36px] px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-[10px] font-mono font-bold flex flex-col items-center justify-center transition cursor-pointer" title="Recorded Video PiP">
+            <i data-lucide="film" class="w-3.5 h-3.5"></i>
+            <span class="text-[8px] leading-none mt-0.5">CLIP</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. FIXED BOTTOM 4-BUTTON ACTION BAR -->
+      <section class="shrink-0 grid grid-cols-4 gap-2">
+        <button id="btnCalibrate" type="button" disabled class="min-h-[46px] px-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-40 disabled:pointer-events-none border border-cyan-500/35 text-cyan-200 font-semibold text-[11px] flex flex-col items-center justify-center gap-0.5 transition cursor-pointer">
+          <i data-lucide="target" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>10s Baseline</span>
+        </button>
+
+        <button id="btnMarkQuestion" type="button" disabled class="min-h-[46px] px-1 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:pointer-events-none text-slate-950 font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 transition cursor-pointer">
+          <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+          <span>Log Answer</span>
+        </button>
+
+        <button id="btnRecordVideo" type="button" disabled class="min-h-[46px] px-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 disabled:opacity-40 disabled:pointer-events-none border border-rose-500/45 text-rose-200 font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 transition cursor-pointer">
+          <i id="iconRecord" data-lucide="circle-dot" class="w-3.5 h-3.5 text-rose-400"></i>
+          <span id="labelRecord">Rec Video</span>
+        </button>
+
+        <button id="btnStopFeed" type="button" disabled class="min-h-[46px] px-1 rounded-xl bg-cardSoft hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none border border-line text-slate-200 font-semibold text-[11px] flex flex-col items-center justify-center gap-0.5 transition cursor-pointer">
+          <i data-lucide="square" class="w-3.5 h-3.5 text-slate-400"></i>
+          <span>Stop</span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- RESEARCH & ANDROID GUIDE MODAL -->
+  <div id="researchModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-card border border-line rounded-t-3xl sm:rounded-2xl w-full max-w-lg max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="book-open" class="w-4 h-4 text-amber-400"></i>
+          <h3 class="text-sm font-bold tracking-wide text-white">KAISER — Research &amp; Guide</h3>
+        </div>
+        <button id="btnCloseResearch" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-bg border border-line space-y-1">
+          <div class="text-[11px] font-mono font-bold text-cyan-300 uppercase">1. Baseline Calibration (DePaulo et al., 2003)</div>
+          <p>Across 1,338 estimates of 158 cues from 120 samples, most single behaviors had weak or no standalone link to deceit. <strong>Higher vocal pitch</strong> and physiological arousal were among the most consistent modest signals when compared against an individual's own truthful baseline.</p>
+        </div>
+
+        <div class="p-3 rounded-xl bg-bg border border-line space-y-1">
+          <div class="text-[11px] font-mono font-bold text-amber-300 uppercase">2. Cognitive Load, Pauses &amp; Blinks</div>
+          <p>Studies by <strong>Mann, Vrij &amp; Bull (2002)</strong>, <strong>Leal &amp; Vrij (2008)</strong>, and <strong>Elkins et al. (2014)</strong> link deceptive cognitive load to <strong>longer pauses</strong> and temporary <strong>blink suppression with rebound</strong>—interpretable only relative to a personal baseline.</p>
+        </div>
+
+        <div class="p-3 rounded-xl bg-bg border border-line space-y-1">
+          <div class="text-[11px] font-mono font-bold text-rose-300 uppercase">3. Scientific Note (Horvath, 1982; NIJ)</div>
+          <p>Standalone voice stress analyzers do not detect lies above chance. <strong>KAISER</strong> reports a transparent <strong>Stress &amp; Cognitive Load Index</strong> reflecting vocal and motion deviation—not definitive proof of lying.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-50 opacity-0 -translate-y-2 transition-all duration-200 px-3.5 py-2 rounded-full bg-cardSoft border border-cyan-500/45 text-xs font-medium text-white shadow-xl whitespace-nowrap"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // STATE
+      // ============================================================
+      const BASELINE_PROMPTS = [
+        'Ask: "What is your full name?"',
+        'Ask: "What city or town are you in right now?"',
+        'Ask: "What did you eat for your last meal?"'
+      ];
+
+      const PIP_TITLES = {
+        face: 'FACE MOTION TRACKING · AUTO-ALIGN',
+        findings: 'HIGHLIGHTED FINDINGS',
+        metrics: 'LIVE SENSOR TELEMETRY',
+        log: 'Q&A SESSION LOG',
+        clip: 'RECORDED RESULT VIDEO'
+      };
+
+      const state = {
+        mode: 'idle',
+        facingMode: 'user',
+        stream: null,
+        simStressed: false,
+        uploadedFileName: '',
+
+        // Active Floating PiP Panel ('face' | 'findings' | 'metrics' | 'log' | 'clip' | null)
+        activePip: null,
+
+        // AI 478-Point FaceLandmarker state
+        aiStatus: 'idle',
+        faceLandmarker: null,
+        lastAiVideoTime: -1,
+        lastAiTimestampMs: 0,
+        detectedFace: null,
+        prevMouthPts: null,
+        inBlink: false,
+
+        manualROI: { cx: 0.5, cy: 0.36, w: 0.42, h: 0.46 },
+        trackOffsetX: 0,
+        trackOffsetY: 0,
+        eyeTiltDeg: 0,
+
+        // Calibration & Auto-Baseline
+        calibrating: false,
+        calStartMs: 0,
+        calSamples: { pitch: [], dbfs: [], motion: [], eye: [] },
+        autoBaseSamples: { pitch: [], motion: [] },
+        autoBaseDone: false,
+        sessionStartMs: 0,
+        baselineReady: false,
+        baseline: { pitch: 185, dbfs: -26, motion: 2.2, eyeRate: 16 },
+
+        // Live metrics
+        pitchHz: 0,
+        dbfs: -60,
+        pauseSec: 0,
+        hasHeardSpeech: false,
+        motionPx: 0,
+        eyeRate: 14,
+        stressScore: 0,
+
+        // Highlighted Findings
+        autoHighlight: true,
+        findings: [],
+        activeFinding: null,
+        activeFindingUntilMs: 0,
+        lastFindingMs: 0,
+
+        waveHistory: new Array(70).fill(-58),
+        eyeEvents: [],
+        lastEyeSpikeMs: 0,
+        prevFaceData: null,
+
+        // Recording
+        isRecording: false,
+        mediaRecorder: null,
+        recordedChunks: [],
+        recStartMs: 0,
+        lastRecordedUrl: null,
+
+        logs: [],
+        rafId: null,
+        lastTs: 0,
+        simTime: 0
+      };
+
+      // ============================================================
+      // DOM
+      // ============================================================
+      const el = {
+        statusSubtitle: document.getElementById('statusSubtitle'),
+        videoFileInput: document.getElementById('videoFileInput'),
+        btnUploadTop: document.getElementById('btnUploadTop'),
+        btnUploadStart: document.getElementById('btnUploadStart'),
+        btnFlipCamera: document.getElementById('btnFlipCamera'),
+        btnOpenResearch: document.getElementById('btnOpenResearch'),
+        btnCloseResearch: document.getElementById('btnCloseResearch'),
+        researchModal: document.getElementById('researchModal'),
+
+        viewportCard: document.getElementById('viewportCard'),
+        cameraVideo: document.getElementById('cameraVideo'),
+        uploadedVideo: document.getElementById('uploadedVideo'),
+        overlayCanvas: document.getElementById('overlayCanvas'),
+        waveCanvas: document.getElementById('waveCanvas'),
+        cameraStartOverlay: document.getElementById('cameraStartOverlay'),
+        cameraOverlayMsg: document.getElementById('cameraOverlayMsg'),
+
+        videoFindingBanner: document.getElementById('videoFindingBanner'),
+        videoFindingText: document.getElementById('videoFindingText'),
+        videoFindingVal: document.getElementById('videoFindingVal'),
+
+        videoPlaybackBar: document.getElementById('videoPlaybackBar'),
+        btnVidPlayPause: document.getElementById('btnVidPlayPause'),
+        iconVidPlay: document.getElementById('iconVidPlay'),
+        vidSeekBar: document.getElementById('vidSeekBar'),
+        vidTimeLabel: document.getElementById('vidTimeLabel'),
+
+        verdictPill: document.getElementById('verdictPill'),
+        verdictDot: document.getElementById('verdictDot'),
+        verdictLabel: document.getElementById('verdictLabel'),
+        trackerModeBadge: document.getElementById('trackerModeBadge'),
+        baselineBadge: document.getElementById('baselineBadge'),
+        recBadge: document.getElementById('recBadge'),
+        recTimer: document.getElementById('recTimer'),
+        scoreOverlay: document.getElementById('scoreOverlay'),
+
+        calibrationBanner: document.getElementById('calibrationBanner'),
+        calCountdown: document.getElementById('calCountdown'),
+        calPromptText: document.getElementById('calPromptText'),
+        calProgressBar: document.getElementById('calProgressBar'),
+
+        btnStartCamera: document.getElementById('btnStartCamera'),
+        btnStartDemo: document.getElementById('btnStartDemo'),
+        btnCalibrate: document.getElementById('btnCalibrate'),
+        btnMarkQuestion: document.getElementById('btnMarkQuestion'),
+        btnRecordVideo: document.getElementById('btnRecordVideo'),
+        iconRecord: document.getElementById('iconRecord'),
+        labelRecord: document.getElementById('labelRecord'),
+        btnStopFeed: document.getElementById('btnStopFeed'),
+
+        // Floating PiP Dock Elements
+        pipDockWrapper: document.getElementById('pipDockWrapper'),
+        pipPanelTitle: document.getElementById('pipPanelTitle'),
+        btnClosePip: document.getElementById('btnClosePip'),
+        pipTabFace: document.getElementById('pipTabFace'),
+        pipTabFindings: document.getElementById('pipTabFindings'),
+        pipTabMetrics: document.getElementById('pipTabMetrics'),
+        pipTabLog: document.getElementById('pipTabLog'),
+        pipTabClip: document.getElementById('pipTabClip'),
+        btnPipFace: document.getElementById('btnPipFace'),
+        btnPipFindings: document.getElementById('btnPipFindings'),
+        btnPipMetrics: document.getElementById('btnPipMetrics'),
+        btnPipLog: document.getElementById('btnPipLog'),
+        btnPipClip: document.getElementById('btnPipClip'),
+        findingsCountDot: document.getElementById('findingsCountDot'),
+
+        recordedMeta: document.getElementById('recordedMeta'),
+        btnDownloadRecorded: document.getElementById('btnDownloadRecorded'),
+        recordedPreview: document.getElementById('recordedPreview'),
+
+        demoControlsBar: document.getElementById('demoControlsBar'),
+        btnSimCalm: document.getElementById('btnSimCalm'),
+        btnSimStress: document.getElementById('btnSimStress'),
+
+        eyeCropCanvas: document.getElementById('eyeCropCanvas'),
+        mouthCropCanvas: document.getElementById('mouthCropCanvas'),
+        eyeTiltVal: document.getElementById('eyeTiltVal'),
+        mouthVelVal: document.getElementById('mouthVelVal'),
+
+        chkAutoHighlight: document.getElementById('chkAutoHighlight'),
+        activeFindingBox: document.getElementById('activeFindingBox'),
+        activeFindingBadge: document.getElementById('activeFindingBadge'),
+        activeFindingTime: document.getElementById('activeFindingTime'),
+        activeFindingDesc: document.getElementById('activeFindingDesc'),
+        findingsList: document.getElementById('findingsList'),
+
+        meterStatusText: document.getElementById('meterStatusText'),
+        stressBar: document.getElementById('stressBar'),
+
+        metricPitch: document.getElementById('metricPitch'),
+        metricPitchDelta: document.getElementById('metricPitchDelta'),
+        metricDbfs: document.getElementById('metricDbfs'),
+        metricPause: document.getElementById('metricPause'),
+        metricMotion: document.getElementById('metricMotion'),
+        metricMotionBase: document.getElementById('metricMotionBase'),
+        metricEye: document.getElementById('metricEye'),
+        metricEyeStatus: document.getElementById('metricEyeStatus'),
+
+        questionInput: document.getElementById('questionInput'),
+        sessionLogList: document.getElementById('sessionLogList'),
+        btnExportLog: document.getElementById('btnExportLog'),
+        btnClearLog: document.getElementById('btnClearLog'),
+        toast: document.getElementById('toast')
+      };
+
+      const overlayCtx = el.overlayCanvas.getContext('2d');
+      const waveCtx = el.waveCanvas.getContext('2d');
+      const eyeCropCtx = el.eyeCropCanvas.getContext('2d');
+      const mouthCropCtx = el.mouthCropCanvas.getContext('2d');
+
+      const cvCanvas = document.createElement('canvas');
+      cvCanvas.width = 96;
+      cvCanvas.height = 72;
+      const cvCtx = cvCanvas.getContext('2d', { willReadFrequently: true });
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = 640;
+      exportCanvas.height = 480;
+      const exportCtx = exportCanvas.getContext('2d');
+
+      let audioCtx = null;
+      let analyser = null;
+      let micSource = null;
+      let videoAudioSource = null;
+      let audioDestNode = null;
+      let timeBuf = null;
+
+      // ============================================================
+      // FLOATING PIP CONTROLLER (ZERO SCROLLING, NEVER BLOCKS VIDEO)
+      // ============================================================
+      function togglePip(tabName) {
+        if (state.activePip === tabName) {
+          closePip();
+          return;
+        }
+        state.activePip = tabName;
+        el.pipDockWrapper.classList.remove('hidden');
+        el.pipPanelTitle.textContent = PIP_TITLES[tabName] || 'DETAILS';
+
+        const tabs = {
+          face: el.pipTabFace,
+          findings: el.pipTabFindings,
+          metrics: el.pipTabMetrics,
+          log: el.pipTabLog,
+          clip: el.pipTabClip
+        };
+        Object.keys(tabs).forEach(function (k) {
+          if (k === tabName) tabs[k].classList.remove('hidden');
+          else tabs[k].classList.add('hidden');
+        });
+
+        // Highlight active side button
+        document.querySelectorAll('.pip-btn').forEach(function (btn) {
+          const isAct = btn.getAttribute('data-pip') === tabName;
+          btn.classList.toggle('ring-1', isAct);
+          btn.classList.toggle('ring-cyan-400', isAct);
+          btn.classList.toggle('bg-cyan-500/20', isAct);
+        });
+
+        // Re-measure video overlay canvas smoothly after PiP dock opens
+        requestAnimationFrame(resizeCanvases);
+      }
+
+      function closePip() {
+        state.activePip = null;
+        el.pipDockWrapper.classList.add('hidden');
+        document.querySelectorAll('.pip-btn').forEach(function (btn) {
+          btn.classList.remove('ring-1', 'ring-cyan-400', 'bg-cyan-500/20');
+        });
+        requestAnimationFrame(resizeCanvases);
+      }
+
+      [el.btnPipFace, el.btnPipFindings, el.btnPipMetrics, el.btnPipLog, el.btnPipClip].forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          togglePip(btn.getAttribute('data-pip'));
+        });
+      });
+      el.btnClosePip.addEventListener('click', closePip);
+
+      // ============================================================
+      // EXACT ASPECT-RATIO VIDEO RECTANGLE MAPPING
+      // ============================================================
+      function getVideoDisplayRect(containerW, containerH, videoW, videoH, fitMode) {
+        if (!videoW || !videoH || !containerW || !containerH) {
+          return { x: 0, y: 0, w: containerW, h: containerH };
+        }
+        const videoAspect = videoW / videoH;
+        const contAspect = containerW / containerH;
+        let dw, dh;
+        if (fitMode === 'cover') {
+          if (videoAspect > contAspect) { dh = containerH; dw = dh * videoAspect; }
+          else { dw = containerW; dh = dw / videoAspect; }
+        } else {
+          if (videoAspect > contAspect) { dw = containerW; dh = dw / videoAspect; }
+          else { dh = containerH; dw = dh * videoAspect; }
+        }
+        return { x: (containerW - dw) / 2, y: (containerH - dh) / 2, w: dw, h: dh };
+      }
+
+      // ============================================================
+      // MEDIAPIPE 478-POINT AI FACE LANDMARKER LOADER
+      // ============================================================
+      async function initAiFaceTracker() {
+        if (state.aiStatus === 'loading' || state.aiStatus === 'ready') return;
+        state.aiStatus = 'loading';
+        updateTrackerBadge();
+
+        try {
+          const visionPkg = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+          const FilesetResolver = visionPkg.FilesetResolver;
+          const FaceLandmarker = visionPkg.FaceLandmarker;
+          const wasmUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+          const modelUrl = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+          const fileset = await FilesetResolver.forVisionTasks(wasmUrl);
+          try {
+            state.faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+              baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
+              runningMode: 'VIDEO',
+              numFaces: 1
+            });
+          } catch (gpuErr) {
+            state.faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+              baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+              runningMode: 'VIDEO',
+              numFaces: 1
+            });
+          }
+          state.aiStatus = 'ready';
+          updateTrackerBadge();
+          showToast('KAISER 478-pt AI tracker locked');
+        } catch (err) {
+          state.aiStatus = 'fallback';
+          updateTrackerBadge();
+        }
+      }
+
+      function updateTrackerBadge() {
+        if (state.mode === 'idle') {
+          el.trackerModeBadge.classList.add('hidden');
+          return;
+        }
+        el.trackerModeBadge.classList.remove('hidden');
+        if (state.mode === 'demo') {
+          el.trackerModeBadge.textContent = 'DEMO TRACK';
+          el.trackerModeBadge.className = 'px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-amber-500/40 text-[9px] font-mono font-semibold text-amber-300';
+        } else if (state.aiStatus === 'ready') {
+          el.trackerModeBadge.textContent = state.detectedFace ? 'AI 478-PT LOCK' : 'AI SCANNING...';
+          el.trackerModeBadge.className = 'px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-cyan-500/50 text-[9px] font-mono font-semibold text-cyan-300';
+        } else if (state.aiStatus === 'loading') {
+          el.trackerModeBadge.textContent = 'LOADING AI...';
+          el.trackerModeBadge.className = 'px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-slate-500/50 text-[9px] font-mono font-semibold text-slate-300';
+        } else {
+          el.trackerModeBadge.textContent = 'TAP TO LOCK';
+          el.trackerModeBadge.className = 'px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md border border-slate-500/50 text-[9px] font-mono font-semibold text-slate-300';
+        }
+      }
+
+      function runAiFaceDetection(videoEl, nowMs) {
+        if (state.aiStatus !== 'ready' || !state.faceLandmarker || !videoEl || videoEl.readyState < 2) return false;
+        const vw = videoEl.videoWidth;
+        const vh = videoEl.videoHeight;
+        if (!vw || !vh) return false;
+
+        const curVidT = videoEl.currentTime;
+        if (state.mode === 'video' && curVidT === state.lastAiVideoTime && state.detectedFace) return true;
+
+        const tsMs = Math.max(state.lastAiTimestampMs + 1, Math.round(nowMs));
+        state.lastAiTimestampMs = tsMs;
+        state.lastAiVideoTime = curVidT;
+
+        try {
+          const res = state.faceLandmarker.detectForVideo(videoEl, tsMs);
+          if (!res || !res.faceLandmarks || res.faceLandmarks.length === 0) {
+            state.detectedFace = null;
+            updateTrackerBadge();
+            return false;
+          }
+
+          const lm = res.faceLandmarks[0];
+          let minX = 1, maxX = 0, minY = 1, maxY = 0;
+          for (let i = 0; i < lm.length; i++) {
+            const p = lm[i];
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
+          const padX = (maxX - minX) * 0.12;
+          const padY = (maxY - minY) * 0.12;
+          minX = Math.max(0, minX - padX); maxX = Math.min(1, maxX + padX);
+          minY = Math.max(0, minY - padY); maxY = Math.min(1, maxY + padY);
+
+          const leftEye = lm[468]
+            ? { x: lm[468].x, y: lm[468].y }
+            : { x: (lm[33].x + lm[133].x) / 2, y: (lm[33].y + lm[133].y) / 2 };
+          const rightEye = lm[473]
+            ? { x: lm[473].x, y: lm[473].y }
+            : { x: (lm[362].x + lm[263].x) / 2, y: (lm[362].y + lm[263].y) / 2 };
+
+          const rawAngle = Math.atan2((rightEye.y - leftEye.y) * vh, (rightEye.x - leftEye.x) * vw) * (180 / Math.PI);
+          const mirrorSign = (state.mode === 'camera' && state.facingMode === 'user') ? -1 : 1;
+          const tiltDeg = Math.max(-45, Math.min(45, Math.round(rawAngle * mirrorSign)));
+          state.eyeTiltDeg = Math.round(state.eyeTiltDeg * 0.6 + tiltDeg * 0.4);
+
+          const distPx = function (a, b) { return Math.hypot((a.x - b.x) * vw, (a.y - b.y) * vh); };
+          const earL = distPx(lm[159], lm[145]) / Math.max(1, distPx(lm[33], lm[133]));
+          const earR = distPx(lm[386], lm[374]) / Math.max(1, distPx(lm[362], lm[263]));
+          const ear = (earL + earR) / 2;
+
+          if (ear < 0.19 && !state.inBlink) {
+            state.inBlink = true;
+            if (nowMs - state.lastEyeSpikeMs > 280) {
+              state.lastEyeSpikeMs = nowMs;
+              state.eyeEvents.push(nowMs);
+            }
+          } else if (ear > 0.23) {
+            state.inBlink = false;
+          }
+          state.eyeEvents = state.eyeEvents.filter(function (ts) { return nowMs - ts < 20000; });
+          const activeWindowSec = Math.max(5, Math.min(20, (nowMs - (state.sessionStartMs || nowMs)) / 1000));
+          state.eyeRate = Math.round((state.eyeEvents.length / activeWindowSec) * 60);
+
+          const mouthIndices = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
+          const mouthPts = mouthIndices.map(function (idx) { return { x: lm[idx].x, y: lm[idx].y }; });
+          const mLeft = lm[61], mRight = lm[291], mTop = lm[13], mBot = lm[14];
+          const mCx = (mLeft.x + mRight.x) / 2;
+          const mCy = (mTop.y + mBot.y) / 2;
+          const mW = Math.hypot((mRight.x - mLeft.x) * vw, (mRight.y - mLeft.y) * vh) / vw;
+          const mH = Math.hypot((mBot.x - mTop.x) * vw, (mBot.y - mTop.y) * vh) / vh;
+
+          const faceWpx = Math.max(40, (maxX - minX) * vw);
+          const refPts = [lm[61], lm[291], lm[13], lm[14]];
+          if (state.prevMouthPts && !videoEl.paused) {
+            let totalMove = 0;
+            for (let i = 0; i < refPts.length; i++) {
+              const d = Math.hypot((refPts[i].x - state.prevMouthPts[i].x) * vw, (refPts[i].y - state.prevMouthPts[i].y) * vh);
+              totalMove += (d / faceWpx) * 165;
+            }
+            const vel = Math.min(9.5, Math.max(0.1, totalMove / refPts.length));
+            state.motionPx = Number((state.motionPx * 0.78 + vel * 0.22).toFixed(1));
+          }
+          state.prevMouthPts = refPts.map(function (p) { return { x: p.x, y: p.y }; });
+
+          state.detectedFace = {
+            minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+            leftEye: leftEye, rightEye: rightEye,
+            mouth: { cx: mCx, cy: mCy, w: mW, h: mH, pts: mouthPts },
+            ear: ear
+          };
+          updateTrackerBadge();
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      // ============================================================
+      // AUDIO ENGINE
+      // ============================================================
+      function ensureAudioContext() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && !audioCtx) {
+          audioCtx = new AC();
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 2048;
+          timeBuf = new Float32Array(analyser.fftSize);
+          audioDestNode = audioCtx.createMediaStreamDestination();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+      }
+
+      // ============================================================
+      // CAMERA, VIDEO UPLOAD & DEMO MODES
+      // ============================================================
+      function stopAllTracks() {
+        if (state.isRecording) stopResultRecording();
+        if (state.stream) {
+          state.stream.getTracks().forEach(function (track) { try { track.stop(); } catch (e) {} });
+          state.stream = null;
+        }
+        if (micSource) {
+          try { micSource.disconnect(); } catch (e) {}
+          micSource = null;
+        }
+        el.cameraVideo.srcObject = null;
+        el.uploadedVideo.pause();
+      }
+
+      async function startLiveCamera(facing) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          el.cameraOverlayMsg.textContent = 'Live camera is blocked in this preview. Use Upload Video or Demo here, or open over HTTPS on Android Chrome.';
+          showToast('Camera unavailable in preview — use Upload or Demo');
+          return;
+        }
+
+        stopAllTracks();
+        ensureAudioContext();
+        initAiFaceTracker();
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+            video: { facingMode: facing || state.facingMode, width: { ideal: 640 }, height: { ideal: 480 } }
+          });
+          state.stream = stream;
+          state.facingMode = facing || state.facingMode;
+          state.mode = 'camera';
+          state.detectedFace = null;
+          state.prevMouthPts = null;
+          state.prevFaceData = null;
+          state.pauseSec = 0;
+          state.hasHeardSpeech = false;
+          state.sessionStartMs = performance.now();
+
+          el.uploadedVideo.classList.add('hidden');
+          el.videoPlaybackBar.classList.add('hidden');
+          el.cameraVideo.srcObject = stream;
+          el.cameraVideo.classList.remove('hidden');
+          if (state.facingMode === 'user') el.cameraVideo.classList.add('mirror-x');
+          else el.cameraVideo.classList.remove('mirror-x');
+          await el.cameraVideo.play();
+
+          if (audioCtx && analyser && stream.getAudioTracks().length > 0) {
+            micSource = audioCtx.createMediaStreamSource(stream);
+            micSource.connect(analyser);
+            if (audioDestNode) micSource.connect(audioDestNode);
+          }
+
+          activateFeedUI('LIVE · ' + (state.facingMode === 'user' ? 'FRONT' : 'REAR'), 'camera');
+          showToast('KAISER live camera active');
+        } catch (err) {
+          stopAllTracks();
+          const msg = (err && err.name === 'NotAllowedError')
+            ? 'Camera/mic permission denied or blocked in preview. Try Upload Video or Demo here.'
+            : 'Camera unavailable (' + (err && err.name ? err.name : 'error') + '). Try Upload Video or Demo.';
+          el.cameraOverlayMsg.textContent = msg;
+          showToast('Camera unavailable — Upload or Demo ready');
+        }
+      }
+
+      function loadUploadedVideo(file) {
+        if (!file) return;
+        stopAllTracks();
+        ensureAudioContext();
+        initAiFaceTracker();
+
+        const url = URL.createObjectURL(file);
+        state.uploadedFileName = file.name || 'uploaded_video';
+        state.mode = 'video';
+        state.detectedFace = null;
+        state.lastAiVideoTime = -1;
+        state.prevMouthPts = null;
+        state.prevFaceData = null;
+        state.pauseSec = 0;
+        state.hasHeardSpeech = false;
+        state.findings = [];
+        state.lastFindingMs = 0;
+        state.activeFinding = null;
+        state.eyeEvents = [];
+        state.stressScore = 16;
+        state.motionPx = 0.8;
+        state.sessionStartMs = performance.now();
+        state.autoBaseSamples = { pitch: [], motion: [] };
+        state.autoBaseDone = false;
+        state.baselineReady = false;
+        state.baseline = { pitch: 165, dbfs: -24, motion: 2.2, eyeRate: 16 };
+        renderFindings();
+
+        el.cameraVideo.classList.add('hidden');
+        el.uploadedVideo.src = url;
+        el.uploadedVideo.classList.remove('hidden');
+        el.uploadedVideo.load();
+
+        el.uploadedVideo.onloadedmetadata = function () {
+          el.vidSeekBar.max = el.uploadedVideo.duration || 100;
+          el.vidSeekBar.value = 0;
+          updateVideoTimeLabel();
+
+          if (audioCtx && analyser && !videoAudioSource) {
+            try {
+              videoAudioSource = audioCtx.createMediaElementSource(el.uploadedVideo);
+              videoAudioSource.connect(analyser);
+              videoAudioSource.connect(audioCtx.destination);
+              if (audioDestNode) videoAudioSource.connect(audioDestNode);
+            } catch (e) {}
+          }
+
+          activateFeedUI('VIDEO · ' + state.uploadedFileName, 'video');
+          el.uploadedVideo.play().then(function () { syncVideoPlayIcon(true); }).catch(function () { syncVideoPlayIcon(false); });
+          showToast('Video loaded — tap FACE / CUES / DATA for PiP');
+        };
+      }
+
+      function startDemoMode() {
+        stopAllTracks();
+        state.mode = 'demo';
+        state.simStressed = false;
+        state.detectedFace = null;
+        state.pauseSec = 0;
+        state.hasHeardSpeech = true;
+        state.baselineReady = true;
+        state.baseline = { pitch: 188, dbfs: -24, motion: 1.3, eyeRate: 16 };
+        el.cameraVideo.classList.add('hidden');
+        el.uploadedVideo.classList.add('hidden');
+        el.baselineBadge.classList.remove('hidden');
+        activateFeedUI('DEMO SIMULATION', 'demo');
+        updateDemoButtons();
+        togglePip('face');
+        showToast('Demo active — tap FACE / CUES / DATA / LOG');
+      }
+
+      function activateFeedUI(subtitle, mode) {
+        el.cameraStartOverlay.classList.add('hidden');
+        el.statusSubtitle.textContent = subtitle;
+        el.btnCalibrate.disabled = false;
+        el.btnMarkQuestion.disabled = false;
+        el.btnRecordVideo.disabled = false;
+        el.btnStopFeed.disabled = false;
+
+        el.btnFlipCamera.classList.toggle('hidden', mode !== 'camera');
+        el.videoPlaybackBar.classList.toggle('hidden', mode !== 'video');
+        el.demoControlsBar.classList.toggle('hidden', mode !== 'demo');
+        updateTrackerBadge();
+        requestAnimationFrame(resizeCanvases);
+      }
+
+      function stopFeed() {
+        stopAllTracks();
+        state.mode = 'idle';
+        state.calibrating = false;
+        state.detectedFace = null;
+        state.activeFinding = null;
+        el.cameraVideo.classList.add('hidden');
+        el.uploadedVideo.classList.add('hidden');
+        el.videoPlaybackBar.classList.add('hidden');
+        el.cameraStartOverlay.classList.remove('hidden');
+        el.calibrationBanner.classList.add('hidden');
+        el.demoControlsBar.classList.add('hidden');
+        el.btnFlipCamera.classList.add('hidden');
+        el.trackerModeBadge.classList.add('hidden');
+        el.videoFindingBanner.classList.add('hidden');
+        el.viewportCard.classList.remove('finding-glow');
+        el.btnCalibrate.disabled = true;
+        el.btnMarkQuestion.disabled = true;
+        el.btnRecordVideo.disabled = true;
+        el.btnStopFeed.disabled = true;
+        el.statusSubtitle.textContent = 'Cue & Motion Scanner';
+        el.verdictLabel.textContent = 'READY';
+        el.scoreOverlay.textContent = '--%';
+        el.meterStatusText.textContent = 'Waiting for feed';
+        el.stressBar.style.width = '0%';
+      }
+
+      // ============================================================
+      // HIGHLIGHTED FINDINGS DETECTOR
+      // ============================================================
+      function evaluateFindings(nowMs) {
+        if (!state.autoHighlight || state.calibrating || state.mode === 'idle') return;
+        if (state.mode === 'video' && el.uploadedVideo.paused) return;
+        if (state.mode === 'video' && !state.autoBaseDone) return;
+        if (nowMs - state.lastFindingMs < 4000) return;
+
+        let type = null, valStr = '', desc = '';
+        const pitchPct = (state.baselineReady && state.pitchHz > 0 && state.baseline.pitch > 0)
+          ? Math.round(((state.pitchHz - state.baseline.pitch) / state.baseline.pitch) * 100)
+          : 0;
+
+        if (state.hasHeardSpeech && state.pauseSec >= 0.85 && state.pauseSec <= 4.5) {
+          type = 'QUIET PAUSE';
+          valStr = state.pauseSec.toFixed(2) + ' s';
+          desc = 'Audio stayed below -40 dBFS for ' + state.pauseSec.toFixed(2) + ' s. The recording alone cannot explain the pause.';
+        } else if (pitchPct >= 16) {
+          type = 'PITCH SPIKE';
+          valStr = '+' + pitchPct + '%';
+          desc = 'Voice pitch rose to ' + state.pitchHz + ' Hz (+' + pitchPct + '% vs ' + Math.round(state.baseline.pitch) + ' Hz baseline).';
+        } else if (state.motionPx >= Math.max(4.6, state.baseline.motion * 2.0)) {
+          type = 'MOTION SPIKE';
+          valStr = state.motionPx.toFixed(1) + ' px/fr';
+          desc = 'Mouth & facial velocity surged to ' + state.motionPx.toFixed(1) + ' px/fr (baseline ' + state.baseline.motion.toFixed(1) + ' px/fr).';
+        } else if (state.stressScore >= 68) {
+          type = 'HIGH LOAD';
+          valStr = state.stressScore + '%';
+          desc = 'Combined vocal & motion deviation reached ' + state.stressScore + '% above baseline.';
+        }
+
+        if (type) {
+          state.lastFindingMs = nowMs;
+          const num = String(state.findings.length + 1).padStart(2, '0');
+          const timeStr = state.mode === 'video'
+            ? formatMMSS(el.uploadedVideo.currentTime || 0)
+            : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+          const finding = { id: num, type: type, val: valStr, time: timeStr, desc: desc, score: state.stressScore };
+          state.findings.unshift(finding);
+          if (state.findings.length > 20) state.findings.pop();
+
+          state.activeFinding = finding;
+          state.activeFindingUntilMs = nowMs + 3600;
+          renderFindings();
+        }
+      }
+
+      function renderFindings() {
+        if (state.findings.length > 0) {
+          el.findingsCountDot.textContent = state.findings.length;
+          el.findingsCountDot.classList.remove('hidden');
+        } else {
+          el.findingsCountDot.classList.add('hidden');
+        }
+
+        if (state.findings.length === 0) {
+          el.activeFindingBox.classList.add('hidden');
+          el.findingsList.innerHTML = '<p class="text-[11px] text-slate-500 text-center py-2">Pitch spikes, pauses (&lt; -40 dBFS), and motion surges appear here.</p>';
+          return;
+        }
+
+        const top = state.findings[0];
+        el.activeFindingBox.classList.remove('hidden');
+        el.activeFindingBadge.textContent = 'FINDING ' + top.id + ' · ' + top.type + ' (' + top.val + ')';
+        el.activeFindingTime.textContent = top.time;
+        el.activeFindingDesc.textContent = top.desc;
+
+        el.findingsList.innerHTML = state.findings.map(function (f, idx) {
+          const border = idx === 0 ? 'border-amber-500/45 bg-amber-500/10' : 'border-line bg-bg';
+          return '<div class="px-2 py-1.5 rounded-lg border flex items-center justify-between gap-2 ' + border + '">' +
+            '<div class="min-w-0">' +
+              '<div class="text-[10px] font-mono font-bold text-amber-300 truncate">#' + f.id + ' · ' + escapeHtml(f.type) + '</div>' +
+              '<div class="text-[10px] text-slate-400 truncate">' + escapeHtml(f.desc) + '</div>' +
+            '</div>' +
+            '<div class="text-right shrink-0">' +
+              '<div class="text-[11px] font-mono font-bold text-white tabular-nums">' + escapeHtml(f.val) + '</div>' +
+              '<div class="text-[9px] font-mono text-slate-500 tabular-nums">' + f.time + '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      // ============================================================
+      // UNIFIED TRACKING GEOMETRY DRAWER
+      // ============================================================
+      function mapPt(u, v, rect, mirrorX) {
+        const nu = mirrorX ? (1 - u) : u;
+        return { x: rect.x + nu * rect.w, y: rect.y + v * rect.h };
+      }
+
+      function drawAlignedTracking(ctx, containerW, containerH, rect, mirrorX, accent, t) {
+        ctx.save();
+        if (state.detectedFace && (state.mode === 'camera' || state.mode === 'video')) {
+          const f = state.detectedFace;
+          const x0 = mirrorX ? (rect.x + (1 - f.maxX) * rect.w) : (rect.x + f.minX * rect.w);
+          const x1 = mirrorX ? (rect.x + (1 - f.minX) * rect.w) : (rect.x + f.maxX * rect.w);
+          const y0 = rect.y + f.minY * rect.h;
+          const y1 = rect.y + f.maxY * rect.h;
+          const corner = Math.min(x1 - x0, y1 - y0) * 0.17;
+
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = Math.max(2, containerW * 0.003);
+          [ [x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1] ].forEach(function (c) {
+            ctx.beginPath();
+            ctx.moveTo(c[0] + c[2] * corner, c[1]);
+            ctx.lineTo(c[0], c[1]);
+            ctx.lineTo(c[0], c[1] + c[3] * corner);
+            ctx.stroke();
+          });
+
+          const le = mapPt(f.leftEye.x, f.leftEye.y, rect, mirrorX);
+          const re = mapPt(f.rightEye.x, f.rightEye.y, rect, mirrorX);
+          ctx.strokeStyle = '#22D3EE';
+          ctx.lineWidth = Math.max(1.6, containerW * 0.0024);
+          ctx.beginPath(); ctx.moveTo(le.x, le.y); ctx.lineTo(re.x, re.y); ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          [ le, re ].forEach(function (pt) {
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(3, containerW * 0.0042), 0, Math.PI * 2);
+            ctx.fill(); ctx.strokeStyle = accent; ctx.stroke();
+          });
+
+          const pts = f.mouth.pts;
+          if (pts && pts.length > 3) {
+            ctx.strokeStyle = '#F59E0B';
+            ctx.lineWidth = Math.max(1.5, containerW * 0.0022);
+            ctx.beginPath();
+            pts.forEach(function (pt, idx) {
+              const mp = mapPt(pt.x, pt.y, rect, mirrorX);
+              if (idx === 0) ctx.moveTo(mp.x, mp.y); else ctx.lineTo(mp.x, mp.y);
+            });
+            ctx.closePath(); ctx.stroke();
+          }
+          ctx.restore();
+          return;
+        }
+
+        const roi = state.manualROI;
+        const cx = rect.x + (roi.cx + state.trackOffsetX) * rect.w;
+        const cy = rect.y + (roi.cy + state.trackOffsetY) * rect.h;
+        const bw = Math.min(rect.w * 0.72, roi.w * rect.w);
+        const bh = Math.min(rect.h * 0.65, roi.h * rect.h);
+        const x0 = cx - bw / 2, y0 = cy - bh / 2;
+        const corner = Math.min(bw, bh) * 0.16;
+
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = Math.max(2, containerW * 0.003);
+        [ [x0, y0, 1, 1], [x0 + bw, y0, -1, 1], [x0, y0 + bh, 1, -1], [x0 + bw, y0 + bh, -1, -1] ].forEach(function (c) {
+          ctx.beginPath();
+          ctx.moveTo(c[0] + c[2] * corner, c[1]);
+          ctx.lineTo(c[0], c[1]);
+          ctx.lineTo(c[0], c[1] + c[3] * corner);
+          ctx.stroke();
+        });
+
+        const tiltRad = (state.eyeTiltDeg * Math.PI) / 180;
+        const eyeMidY = cy - bh * 0.12, eyeSpan = bw * 0.21;
+        const lx = cx - Math.cos(tiltRad) * eyeSpan, ly = eyeMidY - Math.sin(tiltRad) * eyeSpan;
+        const rx = cx + Math.cos(tiltRad) * eyeSpan, ry = eyeMidY + Math.sin(tiltRad) * eyeSpan;
+        ctx.strokeStyle = '#22D3EE'; ctx.lineWidth = Math.max(1.5, containerW * 0.0022);
+        ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(rx, ry); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        [ [lx, ly], [rx, ry] ].forEach(function (pt) {
+          ctx.beginPath(); ctx.arc(pt[0], pt[1], Math.max(3, containerW * 0.004), 0, Math.PI * 2);
+          ctx.fill(); ctx.strokeStyle = accent; ctx.stroke();
+        });
+
+        const mCy = cy + bh * 0.24, mW = bw * 0.30;
+        const openH = (state.dbfs > -40 ? (0.04 + Math.abs(Math.sin(t * 10)) * 0.035) : 0.025) * bh;
+        ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = Math.max(1.4, containerW * 0.002);
+        ctx.beginPath();
+        ctx.moveTo(cx - mW / 2, mCy);
+        ctx.quadraticCurveTo(cx, mCy - openH, cx + mW / 2, mCy);
+        ctx.quadraticCurveTo(cx, mCy + openH, cx - mW / 2, mCy);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // ============================================================
+      // RESULT VIDEO RECORDING & DOWNLOAD (KAISER HUD)
+      // ============================================================
+      function pickSupportedMimeType() {
+        if (typeof MediaRecorder === 'undefined') return '';
+        const cands = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+        for (let i = 0; i < cands.length; i++) if (MediaRecorder.isTypeSupported(cands[i])) return cands[i];
+        return '';
+      }
+
+      function startResultRecording() {
+        if (state.mode === 'idle') return;
+        if (typeof MediaRecorder === 'undefined' || !exportCanvas.captureStream) {
+          showToast('Video recording unsupported in this browser');
+          return;
+        }
+        if (state.mode === 'video') {
+          el.uploadedVideo.currentTime = 0;
+          state.pauseSec = 0;
+          state.prevMouthPts = null;
+          el.uploadedVideo.play().then(function () { syncVideoPlayIcon(true); }).catch(function () {});
+        }
+
+        drawExportFrame(performance.now());
+        const canvasStream = exportCanvas.captureStream(25);
+        const tracks = canvasStream.getVideoTracks().slice();
+        if (audioDestNode && audioDestNode.stream && (state.mode === 'camera' || state.mode === 'video')) {
+          audioDestNode.stream.getAudioTracks().forEach(function (t) { tracks.push(t); });
+        }
+
+        const mime = pickSupportedMimeType();
+        const options = mime ? { mimeType: mime, videoBitsPerSecond: 1800000 } : {};
+        try {
+          state.recordedChunks = [];
+          const recorder = new MediaRecorder(new MediaStream(tracks), options);
+          recorder.ondataavailable = function (e) { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
+          recorder.onstop = function () {
+            const finalMime = recorder.mimeType || mime || 'video/webm';
+            const ext = finalMime.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+            const blob = new Blob(state.recordedChunks, { type: finalMime });
+            if (state.lastRecordedUrl) URL.revokeObjectURL(state.lastRecordedUrl);
+            const url = URL.createObjectURL(blob);
+            state.lastRecordedUrl = url;
+
+            const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-');
+            const filename = 'kaiser_result_' + stamp + '.' + ext;
+            const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+
+            el.recordedMeta.textContent = filename + ' · ' + sizeKb + ' KB';
+            el.btnDownloadRecorded.href = url;
+            el.btnDownloadRecorded.download = filename;
+            el.recordedPreview.src = url;
+            el.btnPipClip.classList.remove('hidden');
+            togglePip('clip');
+
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            showToast('Saved KAISER result video (' + sizeKb + ' KB)');
+          };
+
+          recorder.start(250);
+          state.mediaRecorder = recorder;
+          state.isRecording = true;
+          state.recStartMs = performance.now();
+          el.recBadge.classList.remove('hidden');
+          el.labelRecord.textContent = 'Save Vid';
+          el.btnRecordVideo.className = 'min-h-[46px] px-1 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-400 text-white font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 transition cursor-pointer';
+          showToast('Recording full clip with KAISER overlay...');
+        } catch (err) {
+          showToast('Could not start video recorder');
+        }
+      }
+
+      function stopResultRecording() {
+        if (!state.isRecording) return;
+        state.isRecording = false;
+        el.recBadge.classList.add('hidden');
+        el.labelRecord.textContent = 'Rec Video';
+        el.btnRecordVideo.className = 'min-h-[46px] px-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 disabled:opacity-40 disabled:pointer-events-none border border-rose-500/45 text-rose-200 font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 transition cursor-pointer';
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+          try { state.mediaRecorder.stop(); } catch (e) {}
+        }
+        state.mediaRecorder = null;
+      }
+
+      function drawExportFrame(nowMs) {
+        const w = exportCanvas.width, h = exportCanvas.height, videoAreaH = h - 108;
+        exportCtx.fillStyle = '#07090E';
+        exportCtx.fillRect(0, 0, w, h);
+
+        let drawRect = { x: 0, y: 0, w: w, h: videoAreaH };
+        let mirrorX = false;
+
+        if (state.mode === 'camera' && el.cameraVideo.readyState >= 2) {
+          mirrorX = state.facingMode === 'user';
+          drawRect = getVideoDisplayRect(w, videoAreaH, el.cameraVideo.videoWidth, el.cameraVideo.videoHeight, 'contain');
+          exportCtx.save();
+          if (mirrorX) {
+            exportCtx.translate(w, 0); exportCtx.scale(-1, 1);
+            exportCtx.drawImage(el.cameraVideo, w - drawRect.x - drawRect.w, drawRect.y, drawRect.w, drawRect.h);
+          } else {
+            exportCtx.drawImage(el.cameraVideo, drawRect.x, drawRect.y, drawRect.w, drawRect.h);
+          }
+          exportCtx.restore();
+        } else if (state.mode === 'video' && el.uploadedVideo.readyState >= 2) {
+          drawRect = getVideoDisplayRect(w, videoAreaH, el.uploadedVideo.videoWidth, el.uploadedVideo.videoHeight, 'contain');
+          exportCtx.drawImage(el.uploadedVideo, drawRect.x, drawRect.y, drawRect.w, drawRect.h);
+        } else {
+          const grad = exportCtx.createRadialGradient(w * 0.5, videoAreaH * 0.45, 30, w * 0.5, videoAreaH * 0.5, w * 0.65);
+          grad.addColorStop(0, '#1B2538'); grad.addColorStop(1, '#07090E');
+          exportCtx.fillStyle = grad; exportCtx.fillRect(0, 0, w, videoAreaH);
+          const cx = drawRect.x + (state.manualROI.cx + state.trackOffsetX) * drawRect.w;
+          const cy = drawRect.y + (state.manualROI.cy + state.trackOffsetY) * drawRect.h;
+          exportCtx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+          exportCtx.beginPath(); exportCtx.ellipse(cx, cy, 68, 86, 0, 0, Math.PI * 2); exportCtx.fill();
+          exportCtx.beginPath(); exportCtx.ellipse(cx, videoAreaH * 0.92, 155, 95, 0, Math.PI, Math.PI * 2); exportCtx.fill();
+        }
+
+        const s = state.stressScore;
+        const hasHotFinding = state.activeFinding && nowMs < state.activeFindingUntilMs;
+        const accent = hasHotFinding ? '#F59E0B' : (s >= 65 ? '#F43F5E' : (s >= 35 ? '#F59E0B' : '#22D3EE'));
+        const statusTxt = s >= 65 ? 'HIGH DEVIATION' : (s >= 35 ? 'MODERATE LOAD' : 'CALM / BASELINE');
+
+        drawAlignedTracking(exportCtx, w, videoAreaH, drawRect, mirrorX, accent, state.simTime);
+
+        exportCtx.fillStyle = 'rgba(7, 9, 14, 0.86)';
+        exportCtx.fillRect(14, 14, 235, 32);
+        exportCtx.strokeStyle = accent; exportCtx.lineWidth = 1.5; exportCtx.strokeRect(14, 14, 235, 32);
+        exportCtx.fillStyle = accent; exportCtx.font = 'bold 12px "JetBrains Mono", monospace';
+        exportCtx.fillText('KAISER · ' + statusTxt, 24, 34);
+
+        exportCtx.fillStyle = 'rgba(7, 9, 14, 0.86)';
+        exportCtx.fillRect(w - 114, 14, 100, 42);
+        exportCtx.strokeStyle = 'rgba(255,255,255,0.22)'; exportCtx.strokeRect(w - 114, 14, 100, 42);
+        exportCtx.fillStyle = '#94A3B8'; exportCtx.font = 'bold 9px "JetBrains Mono", monospace';
+        exportCtx.fillText('LOAD INDEX', w - 104, 27);
+        exportCtx.fillStyle = '#FFFFFF'; exportCtx.font = 'bold 19px "JetBrains Mono", monospace';
+        exportCtx.fillText(s + '%', w - 104, 48);
+
+        if (hasHotFinding) {
+          exportCtx.fillStyle = 'rgba(120, 53, 15, 0.92)';
+          exportCtx.fillRect(14, videoAreaH - 36, w - 28, 28);
+          exportCtx.strokeStyle = '#F59E0B'; exportCtx.lineWidth = 1.5; exportCtx.strokeRect(14, videoAreaH - 36, w - 28, 28);
+          exportCtx.fillStyle = '#FDE68A'; exportCtx.font = 'bold 12px "JetBrains Mono", monospace';
+          exportCtx.fillText('FINDING #' + state.activeFinding.id + ' · ' + state.activeFinding.type + ': ' + state.activeFinding.val, 24, videoAreaH - 18);
+        }
+
+        const hudY = videoAreaH;
+        exportCtx.fillStyle = '#07090E'; exportCtx.fillRect(0, hudY, w, 108);
+        exportCtx.fillStyle = accent; exportCtx.fillRect(0, hudY, (s / 100) * w, 4);
+
+        const pitchPct = (state.baselineReady && state.pitchHz > 0)
+          ? Math.round(((state.pitchHz - state.baseline.pitch) / state.baseline.pitch) * 100)
+          : 0;
+        const cols = [
+          { k: 'VOICE PITCH', v: (state.pitchHz || '--') + ' Hz', sub: (pitchPct >= 0 ? '+' : '') + pitchPct + '% vs base' },
+          { k: 'AUDIO / PAUSE', v: state.dbfs + ' dBFS', sub: 'Pause ' + state.pauseSec.toFixed(1) + ' s' },
+          { k: 'FACE MOTION', v: state.motionPx.toFixed(1) + ' px/fr', sub: 'Eye Tilt ' + state.eyeTiltDeg + '°' },
+          { k: 'EYE ACTIVITY', v: state.eyeRate + ' /min', sub: 'Base ' + state.baseline.eyeRate + '/min' }
+        ];
+        const colW = w / 4;
+        cols.forEach(function (c, i) {
+          const x = i * colW + 14;
+          exportCtx.fillStyle = '#94A3B8'; exportCtx.font = 'bold 9px "JetBrains Mono", monospace'; exportCtx.fillText(c.k, x, hudY + 22);
+          exportCtx.fillStyle = '#FFFFFF'; exportCtx.font = 'bold 17px "JetBrains Mono", monospace'; exportCtx.fillText(c.v, x, hudY + 43);
+          exportCtx.fillStyle = '#CBD5E1'; exportCtx.font = '10px "JetBrains Mono", monospace'; exportCtx.fillText(c.sub, x, hudY + 59);
+        });
+
+        const arr = state.waveHistory, bw = (w - 28) / arr.length;
+        for (let i = 0; i < arr.length; i++) {
+          const bh = Math.max(0.08, Math.min(1, (arr[i] + 58) / 50)) * 20;
+          exportCtx.fillStyle = arr[i] < -40 ? '#F59E0B' : '#22D3EE';
+          exportCtx.fillRect(14 + i * bw, hudY + 80 - bh / 2, Math.max(1.5, bw - 1.5), bh);
+        }
+        exportCtx.fillStyle = '#94A3B8'; exportCtx.font = '10px "Space Grotesk", sans-serif';
+        exportCtx.fillText('KAISER · Behavioral deviation vs. personal baseline — not proof of lying.', 14, h - 7);
+      }
+
+      // ============================================================
+      // REAL-TIME SIGNAL PROCESSING
+      // ============================================================
+      function detectPitch(buf, sampleRate) {
+        let rms = 0;
+        for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+        if (Math.sqrt(rms / buf.length) < 0.015) return null;
+        const minLag = Math.floor(sampleRate / 400), maxLag = Math.floor(sampleRate / 75);
+        let bestLag = -1, bestCorr = 0;
+        for (let lag = minLag; lag < maxLag; lag++) {
+          let corr = 0;
+          for (let i = 0; i < buf.length - lag; i += 3) corr += buf[i] * buf[i + lag];
+          if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
+        }
+        return (bestLag > 0 && bestCorr > 0.012) ? (sampleRate / bestLag) : null;
+      }
+
+      function processRealVideoAndAudio(videoEl, dt, nowMs) {
+        state.simTime += dt;
+        const isPlaying = videoEl && !videoEl.paused && !videoEl.ended;
+
+        if (analyser && timeBuf && audioCtx && isPlaying) {
+          analyser.getFloatTimeDomainData(timeBuf);
+          let sum = 0;
+          for (let i = 0; i < timeBuf.length; i++) sum += timeBuf[i] * timeBuf[i];
+          const rms = Math.sqrt(sum / timeBuf.length);
+          state.dbfs = Math.round(rms > 0.00001 ? Math.max(-60, Math.min(0, 20 * Math.log10(rms))) : -60);
+
+          if (state.dbfs >= -38) {
+            state.hasHeardSpeech = true;
+            state.pauseSec = Math.max(0, state.pauseSec - dt * 3.0);
+          } else if (state.hasHeardSpeech) {
+            state.pauseSec = Math.min(5.0, state.pauseSec + dt);
+          }
+
+          const p = detectPitch(timeBuf, audioCtx.sampleRate);
+          if (p && p >= 75 && p <= 400) {
+            state.pitchHz = state.pitchHz ? Math.round(state.pitchHz * 0.65 + p * 0.35) : Math.round(p);
+          }
+        }
+
+        const aiLocked = runAiFaceDetection(videoEl, nowMs);
+
+        if (state.mode === 'video' && !state.autoBaseDone && isPlaying) {
+          if (state.pitchHz >= 75) state.autoBaseSamples.pitch.push(state.pitchHz);
+          if (state.motionPx > 0.2) state.autoBaseSamples.motion.push(state.motionPx);
+          if (videoEl.currentTime >= 2.4 || state.autoBaseSamples.pitch.length >= 28) {
+            state.autoBaseDone = true;
+            state.baselineReady = true;
+            state.baseline.pitch = median(state.autoBaseSamples.pitch, 165);
+            state.baseline.motion = Number(Math.max(1.6, median(state.autoBaseSamples.motion, 2.2)).toFixed(1));
+            el.baselineBadge.classList.remove('hidden');
+          }
+        }
+
+        if (!aiLocked && videoEl && videoEl.readyState >= 2 && isPlaying) {
+          cvCtx.drawImage(videoEl, 0, 0, 96, 72);
+          const rx = Math.max(0, Math.min(56, Math.round((state.manualROI.cx - 0.20) * 96)));
+          const ry = Math.max(0, Math.min(28, Math.round((state.manualROI.cy - 0.24) * 72)));
+          const faceImg = cvCtx.getImageData(rx, ry, 40, 44).data;
+          if (state.prevFaceData) {
+            let diff = 0;
+            for (let i = 0; i < faceImg.length; i += 4) diff += Math.abs(faceImg[i] - state.prevFaceData[i]);
+            const px = Math.min(10, Math.max(0.1, (diff / (40 * 44)) * 0.25));
+            state.motionPx = Number((state.motionPx * 0.7 + px * 0.3).toFixed(1));
+          }
+          state.prevFaceData = new Uint8ClampedArray(faceImg);
+        }
+      }
+
+      function processDemoSimulation(dt) {
+        state.simTime += dt;
+        const t = state.simTime;
+        if (state.simStressed) {
+          const pauseCycle = Math.sin(t * 0.9) > 0.65;
+          state.dbfs = pauseCycle ? Math.round(-46 - Math.abs(Math.sin(t * 4)) * 6) : Math.round(-20 + Math.sin(t * 6) * 5);
+          state.pauseSec = pauseCycle ? Math.min(2.4, state.pauseSec + dt) : Math.max(0, state.pauseSec - dt * 2);
+          state.pitchHz = Math.round(220 + Math.sin(t * 2.3) * 14);
+          state.motionPx = Number((4.8 + Math.abs(Math.sin(t * 3.8)) * 2.1).toFixed(1));
+          state.eyeRate = Math.round(26 + Math.sin(t * 1.1) * 4);
+          state.trackOffsetX = Math.sin(t * 3.8) * 0.022;
+          state.trackOffsetY = Math.cos(t * 2.7) * 0.014;
+          state.eyeTiltDeg = Math.round(-6 + Math.sin(t * 2.2) * 5);
+        } else {
+          state.dbfs = Math.round(-24 + Math.sin(t * 5.2) * 5 + Math.cos(t * 9) * 3);
+          state.pauseSec = Math.max(0, state.pauseSec - dt * 2);
+          state.pitchHz = Math.round(188 + Math.sin(t * 1.4) * 7);
+          state.motionPx = Number((1.2 + Math.abs(Math.sin(t * 2.1)) * 0.6).toFixed(1));
+          state.eyeRate = Math.round(16 + Math.sin(t * 0.8) * 2);
+          state.trackOffsetX = Math.sin(t * 1.2) * 0.007;
+          state.trackOffsetY = Math.cos(t * 1.5) * 0.005;
+          state.eyeTiltDeg = Math.round(-1 + Math.sin(t * 1.0) * 2);
+        }
+      }
+
+      function computeStressIndex() {
+        const b = state.baseline;
+        const pitchRatio = (state.pitchHz > 0 && b.pitch > 0) ? Math.abs(state.pitchHz - b.pitch) / b.pitch : 0;
+        const pitchPts = Math.min(35, pitchRatio * 180);
+        const pausePts = state.pauseSec > 0.5 ? Math.min(25, (state.pauseSec - 0.5) * 16) : 0;
+        const motionPts = Math.min(25, Math.max(0, state.motionPx - b.motion) * 9);
+        const eyePts = Math.min(15, Math.abs(state.eyeRate - b.eyeRate) * 1.1);
+        const raw = Math.round(Math.min(100, Math.max(4, pitchPts + pausePts + motionPts + eyePts)));
+        state.stressScore = Math.round(state.stressScore * 0.78 + raw * 0.22);
+      }
+
+      // ============================================================
+      // CALIBRATION
+      // ============================================================
+      function startCalibration() {
+        if (state.mode === 'idle') return;
+        state.calibrating = true;
+        state.calStartMs = performance.now();
+        state.calSamples = { pitch: [], dbfs: [], motion: [], eye: [] };
+        el.calibrationBanner.classList.remove('hidden');
+        showToast('Recording 10-second baseline...');
+      }
+
+      function updateCalibration(nowMs) {
+        if (!state.calibrating) return;
+        const elapsed = (nowMs - state.calStartMs) / 1000;
+        el.calCountdown.textContent = Math.ceil(Math.max(0, 10 - elapsed)) + 's';
+        el.calProgressBar.style.width = Math.min(100, (elapsed / 10) * 100) + '%';
+        el.calPromptText.textContent = state.mode === 'video'
+          ? 'Sampling neutral speech baseline from video...'
+          : BASELINE_PROMPTS[Math.min(BASELINE_PROMPTS.length - 1, Math.floor(elapsed / 3.4))];
+
+        if (state.pitchHz > 75) state.calSamples.pitch.push(state.pitchHz);
+        if (state.dbfs > -55) state.calSamples.dbfs.push(state.dbfs);
+        state.calSamples.motion.push(state.motionPx);
+        state.calSamples.eye.push(state.eyeRate);
+
+        if (elapsed >= 10) {
+          state.calibrating = false;
+          state.baselineReady = true;
+          state.autoBaseDone = true;
+          el.calibrationBanner.classList.add('hidden');
+          el.baselineBadge.classList.remove('hidden');
+          state.baseline = {
+            pitch: median(state.calSamples.pitch, 185),
+            dbfs: median(state.calSamples.dbfs, -26),
+            motion: Number(Math.max(1.4, median(state.calSamples.motion, 2.0)).toFixed(1)),
+            eyeRate: Math.round(median(state.calSamples.eye, 16))
+          };
+          showToast('Baseline locked (' + Math.round(state.baseline.pitch) + ' Hz)');
+        }
+      }
+
+      // ============================================================
+      // CANVAS RENDERING
+      // ============================================================
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const oRect = el.overlayCanvas.parentElement.getBoundingClientRect();
+        if (oRect.width && oRect.height) {
+          el.overlayCanvas.width = Math.round(oRect.width * dpr);
+          el.overlayCanvas.height = Math.round(oRect.height * dpr);
+        }
+        const wRect = el.waveCanvas.getBoundingClientRect();
+        if (wRect.width && wRect.height) {
+          el.waveCanvas.width = Math.round(wRect.width * dpr);
+          el.waveCanvas.height = Math.round(wRect.height * dpr);
+        }
+      }
+
+      function drawOverlay(nowMs) {
+        const w = el.overlayCanvas.width, h = el.overlayCanvas.height;
+        if (!w || !h) return;
+        overlayCtx.clearRect(0, 0, w, h);
+
+        if (state.mode === 'demo') {
+          const grad = overlayCtx.createRadialGradient(w * 0.5, h * 0.42, w * 0.05, w * 0.5, h * 0.5, w * 0.65);
+          grad.addColorStop(0, '#1B2538'); grad.addColorStop(1, '#07090E');
+          overlayCtx.fillStyle = grad; overlayCtx.fillRect(0, 0, w, h);
+          const cx = (state.manualROI.cx + state.trackOffsetX) * w;
+          const cy = (state.manualROI.cy + state.trackOffsetY) * h;
+          overlayCtx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+          overlayCtx.beginPath(); overlayCtx.ellipse(cx, cy, w * 0.13, h * 0.21, 0, 0, Math.PI * 2); overlayCtx.fill();
+          overlayCtx.beginPath(); overlayCtx.ellipse(cx, h * 0.88, w * 0.28, h * 0.24, 0, Math.PI, Math.PI * 2); overlayCtx.fill();
+        }
+        if (state.mode === 'idle') return;
+
+        let rect = { x: 0, y: 0, w: w, h: h }, mirrorX = false;
+        if (state.mode === 'camera') {
+          if (el.cameraVideo.readyState < 2 || !el.cameraVideo.videoWidth) return;
+          mirrorX = state.facingMode === 'user';
+          rect = getVideoDisplayRect(w, h, el.cameraVideo.videoWidth, el.cameraVideo.videoHeight, 'cover');
+        } else if (state.mode === 'video') {
+          if (el.uploadedVideo.readyState < 2 || !el.uploadedVideo.videoWidth) return;
+          rect = getVideoDisplayRect(w, h, el.uploadedVideo.videoWidth, el.uploadedVideo.videoHeight, 'contain');
+        }
+
+        const hasHotFinding = state.activeFinding && nowMs < state.activeFindingUntilMs;
+        const accent = hasHotFinding ? '#F59E0B' : (state.stressScore >= 65 ? '#F43F5E' : (state.stressScore >= 35 ? '#F59E0B' : '#22D3EE'));
+        drawAlignedTracking(overlayCtx, w, h, rect, mirrorX, accent, state.simTime);
+        if (state.activePip === 'face') renderDualFaceCrops();
+      }
+
+      function renderDualFaceCrops() {
+        const ew = el.eyeCropCanvas.width, eh = el.eyeCropCanvas.height;
+        const mw = el.mouthCropCanvas.width, mh = el.mouthCropCanvas.height;
+        eyeCropCtx.fillStyle = '#07090E'; eyeCropCtx.fillRect(0, 0, ew, eh);
+        mouthCropCtx.fillStyle = '#07090E'; mouthCropCtx.fillRect(0, 0, mw, mh);
+
+        const activeVid = state.mode === 'camera' ? el.cameraVideo : (state.mode === 'video' ? el.uploadedVideo : null);
+        const mirrorX = state.mode === 'camera' && state.facingMode === 'user';
+
+        if (activeVid && activeVid.readyState >= 2 && activeVid.videoWidth && activeVid.videoHeight) {
+          const vw = activeVid.videoWidth, vh = activeVid.videoHeight;
+          if (state.detectedFace) {
+            const f = state.detectedFace;
+            const eyeMidX = ((f.leftEye.x + f.rightEye.x) / 2) * vw;
+            const eyeMidY = ((f.leftEye.y + f.rightEye.y) / 2) * vh;
+            const eyeDistPx = Math.max(24, Math.hypot((f.rightEye.x - f.leftEye.x) * vw, (f.rightEye.y - f.leftEye.y) * vh));
+            const eCropW = Math.min(vw, eyeDistPx * 2.15), eCropH = eCropW * (eh / ew);
+            const eX = Math.max(0, Math.min(vw - eCropW, eyeMidX - eCropW / 2));
+            const eY = Math.max(0, Math.min(vh - eCropH, eyeMidY - eCropH / 2));
+            eyeCropCtx.save();
+            if (mirrorX) { eyeCropCtx.translate(ew, 0); eyeCropCtx.scale(-1, 1); }
+            eyeCropCtx.drawImage(activeVid, eX, eY, eCropW, eCropH, 0, 0, ew, eh);
+            eyeCropCtx.restore();
+
+            const mMidX = f.mouth.cx * vw, mMidY = f.mouth.cy * vh;
+            const mCropW = Math.min(vw, Math.max(24, f.mouth.w * vw) * 2.05), mCropH = mCropW * (mh / mw);
+            const mX = Math.max(0, Math.min(vw - mCropW, mMidX - mCropW / 2));
+            const mY = Math.max(0, Math.min(vh - mCropH, mMidY - mCropH / 2));
+            mouthCropCtx.save();
+            if (mirrorX) { mouthCropCtx.translate(mw, 0); mouthCropCtx.scale(-1, 1); }
+            mouthCropCtx.drawImage(activeVid, mX, mY, mCropW, mCropH, 0, 0, mw, mh);
+            mouthCropCtx.restore();
+          }
+        } else if (state.mode === 'demo') {
+          eyeCropCtx.strokeStyle = 'rgba(34,211,238,0.12)';
+          mouthCropCtx.strokeStyle = 'rgba(245,158,11,0.12)';
+          for (let x = 20; x < ew; x += 20) {
+            eyeCropCtx.beginPath(); eyeCropCtx.moveTo(x, 0); eyeCropCtx.lineTo(x, eh); eyeCropCtx.stroke();
+            mouthCropCtx.beginPath(); mouthCropCtx.moveTo(x, 0); mouthCropCtx.lineTo(x, mh); mouthCropCtx.stroke();
+          }
+        }
+
+        const rad = (state.eyeTiltDeg * Math.PI) / 180, span = ew * 0.23;
+        eyeCropCtx.save(); eyeCropCtx.strokeStyle = '#22D3EE'; eyeCropCtx.lineWidth = 2;
+        eyeCropCtx.beginPath();
+        eyeCropCtx.moveTo(ew * 0.5 - Math.cos(rad) * span, eh * 0.5 - Math.sin(rad) * span);
+        eyeCropCtx.lineTo(ew * 0.5 + Math.cos(rad) * span, eh * 0.5 + Math.sin(rad) * span);
+        eyeCropCtx.stroke();
+        eyeCropCtx.fillStyle = '#FFFFFF';
+        [ -1, 1 ].forEach(function (d) {
+          eyeCropCtx.beginPath(); eyeCropCtx.arc(ew * 0.5 + d * Math.cos(rad) * span, eh * 0.5 + d * Math.sin(rad) * span, 3.2, 0, Math.PI * 2); eyeCropCtx.fill();
+        });
+        eyeCropCtx.restore();
+
+        const openPx = state.dbfs > -40 ? (6 + Math.abs(Math.sin(state.simTime * 10)) * 7) : 4;
+        mouthCropCtx.save(); mouthCropCtx.strokeStyle = '#F59E0B'; mouthCropCtx.lineWidth = 1.8;
+        mouthCropCtx.beginPath();
+        mouthCropCtx.moveTo(mw * 0.26, mh * 0.5);
+        mouthCropCtx.quadraticCurveTo(mw * 0.5, mh * 0.5 - openPx, mw * 0.74, mh * 0.5);
+        mouthCropCtx.quadraticCurveTo(mw * 0.5, mh * 0.5 + openPx, mw * 0.26, mh * 0.5);
+        mouthCropCtx.stroke();
+        mouthCropCtx.restore();
+      }
+
+      function drawWaveform() {
+        const w = el.waveCanvas.width, h = el.waveCanvas.height;
+        if (!w || !h) return;
+        waveCtx.clearRect(0, 0, w, h);
+        const arr = state.waveHistory, barW = w / arr.length;
+        for (let i = 0; i < arr.length; i++) {
+          const bh = Math.max(0.06, Math.min(1, (arr[i] + 58) / 50)) * (h * 0.88);
+          waveCtx.fillStyle = arr[i] < -40 ? 'rgba(245, 158, 11, 0.75)' : 'rgba(34, 211, 238, 0.85)';
+          waveCtx.fillRect(i * barW, (h - bh) / 2, Math.max(1.5, barW - 2), bh);
+        }
+      }
+
+      function updateUI(nowMs) {
+        const s = state.stressScore;
+        el.scoreOverlay.textContent = s + '%';
+        el.stressBar.style.width = s + '%';
+
+        let label = 'CALM / BASELINE';
+        let barCls = 'h-full rounded-full bg-emerald-400 transition-all duration-150';
+        let pillCls = 'px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-emerald-500/45 flex items-center gap-1.5';
+        let dotCls = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+        let txtCls = 'text-[10px] font-mono font-bold tracking-wider uppercase text-emerald-300 truncate';
+
+        if (s >= 65) {
+          label = 'HIGH DEVIATION';
+          barCls = 'h-full rounded-full bg-rose-500 transition-all duration-150';
+          pillCls = 'px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-rose-500/55 flex items-center gap-1.5';
+          dotCls = 'w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0';
+          txtCls = 'text-[10px] font-mono font-bold tracking-wider uppercase text-rose-300 truncate';
+        } else if (s >= 35) {
+          label = 'MODERATE LOAD';
+          barCls = 'h-full rounded-full bg-amber-400 transition-all duration-150';
+          pillCls = 'px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-amber-500/50 flex items-center gap-1.5';
+          dotCls = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+          txtCls = 'text-[10px] font-mono font-bold tracking-wider uppercase text-amber-300 truncate';
+        }
+
+        el.stressBar.className = barCls;
+        el.verdictPill.className = pillCls;
+        el.verdictDot.className = dotCls;
+        el.verdictLabel.className = txtCls;
+        el.verdictLabel.textContent = state.calibrating ? 'CALIBRATING' : label;
+        el.meterStatusText.textContent = s + '% · ' + label.split(' ')[0];
+
+        const hasHotFinding = state.activeFinding && nowMs < state.activeFindingUntilMs;
+        if (hasHotFinding) {
+          el.videoFindingBanner.classList.remove('hidden');
+          el.videoFindingText.textContent = 'FINDING #' + state.activeFinding.id + ' · ' + state.activeFinding.type;
+          el.videoFindingVal.textContent = state.activeFinding.val;
+          el.viewportCard.classList.add('finding-glow');
+        } else {
+          el.videoFindingBanner.classList.add('hidden');
+          el.viewportCard.classList.remove('finding-glow');
+        }
+
+        if (state.isRecording) {
+          el.recTimer.textContent = 'REC ' + formatMMSS(Math.floor((nowMs - state.recStartMs) / 1000));
+        }
+
+        el.eyeTiltVal.textContent = state.eyeTiltDeg + '°';
+        el.mouthVelVal.textContent = state.motionPx.toFixed(1) + ' px/fr';
+        el.metricPitch.textContent = state.pitchHz > 0 ? state.pitchHz : '--';
+        if (state.baselineReady && state.pitchHz > 0) {
+          const pct = Math.round(((state.pitchHz - state.baseline.pitch) / state.baseline.pitch) * 100);
+          el.metricPitchDelta.textContent = (pct >= 0 ? '+' : '') + pct + '% vs ' + Math.round(state.baseline.pitch) + ' Hz';
+        } else {
+          el.metricPitchDelta.textContent = 'Base: ' + (state.baselineReady ? Math.round(state.baseline.pitch) + ' Hz' : 'Sampling...');
+        }
+        el.metricDbfs.textContent = state.dbfs;
+        el.metricPause.textContent = 'Pause: ' + state.pauseSec.toFixed(1) + ' s';
+        el.metricMotion.textContent = state.motionPx.toFixed(1);
+        el.metricMotionBase.textContent = 'Base: ' + state.baseline.motion.toFixed(1) + ' px/fr';
+        el.metricEye.textContent = state.eyeRate;
+        el.metricEyeStatus.textContent = 'Base: ' + state.baseline.eyeRate + '/min';
+      }
+
+      // ============================================================
+      // CONTROLS & LOOP
+      // ============================================================
+      el.overlayCanvas.addEventListener('click', function (e) {
+        if (state.mode === 'idle') return;
+        const rectDom = el.overlayCanvas.getBoundingClientRect();
+        let disp = { x: 0, y: 0, w: rectDom.width, h: rectDom.height };
+        if (state.mode === 'video' && el.uploadedVideo.videoWidth) {
+          disp = getVideoDisplayRect(rectDom.width, rectDom.height, el.uploadedVideo.videoWidth, el.uploadedVideo.videoHeight, 'contain');
+        } else if (state.mode === 'camera' && el.cameraVideo.videoWidth) {
+          disp = getVideoDisplayRect(rectDom.width, rectDom.height, el.cameraVideo.videoWidth, el.cameraVideo.videoHeight, 'cover');
+        }
+        state.manualROI.cx = Math.max(0.15, Math.min(0.85, (e.clientX - rectDom.left - disp.x) / Math.max(1, disp.w)));
+        state.manualROI.cy = Math.max(0.15, Math.min(0.85, (e.clientY - rectDom.top - disp.y) / Math.max(1, disp.h)));
+        state.prevFaceData = null;
+      });
+
+      function syncVideoPlayIcon(playing) {
+        el.iconVidPlay.setAttribute('data-lucide', playing ? 'pause' : 'play');
+        if (window.lucide) window.lucide.createIcons();
+      }
+      function updateVideoTimeLabel() {
+        el.vidSeekBar.value = el.uploadedVideo.currentTime || 0;
+        el.vidTimeLabel.textContent = formatMMSS(el.uploadedVideo.currentTime || 0) + ' / ' + formatMMSS(el.uploadedVideo.duration || 0);
+      }
+
+      el.btnVidPlayPause.addEventListener('click', function () {
+        if (state.mode !== 'video') return;
+        ensureAudioContext();
+        if (el.uploadedVideo.paused) el.uploadedVideo.play().then(function () { syncVideoPlayIcon(true); }).catch(function () {});
+        else { el.uploadedVideo.pause(); syncVideoPlayIcon(false); }
+      });
+
+      el.vidSeekBar.addEventListener('input', function () {
+        if (state.mode !== 'video') return;
+        el.uploadedVideo.currentTime = Number(el.vidSeekBar.value) || 0;
+        state.pauseSec = 0; state.prevMouthPts = null;
+        updateVideoTimeLabel();
+      });
+
+      el.uploadedVideo.addEventListener('ended', function () {
+        syncVideoPlayIcon(false);
+        if (state.isRecording) stopResultRecording();
+      });
+
+      function logCurrentAnswer() {
+        if (state.mode === 'idle') return;
+        const qText = el.questionInput.value.trim() || ('Question #' + (state.logs.length + 1));
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const score = state.stressScore;
+        const status = score >= 65 ? 'HIGH DEVIATION' : (score >= 35 ? 'MODERATE LOAD' : 'CALM');
+        state.logs.unshift({ time: timeStr, source: state.mode, question: qText, score: score, status: status, pitchHz: state.pitchHz, pauseSec: Number(state.pauseSec.toFixed(1)), motionPx: Number(state.motionPx.toFixed(1)), eyeTiltDeg: state.eyeTiltDeg, eyeRate: state.eyeRate });
+        el.questionInput.value = '';
+        renderLogs();
+        showToast('Logged: ' + score + '% (' + status + ')');
+      }
+
+      function renderLogs() {
+        if (state.logs.length === 0) {
+          el.sessionLogList.innerHTML = '<p class="text-[11px] text-slate-500 text-center py-2">Tap <strong class="text-slate-300">Log Answer</strong> to save a timestamped snapshot.</p>';
+          return;
+        }
+        el.sessionLogList.innerHTML = state.logs.map(function (item) {
+          const badgeCls = item.score >= 65
+            ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+            : (item.score >= 35 ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35');
+          return '<div class="p-2 rounded-lg bg-bg border border-line flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="text-[11px] font-semibold text-white truncate">' + escapeHtml(item.question) + '</div>' +
+              '<div class="text-[9px] font-mono text-slate-400 tabular-nums">' + item.time + ' · ' + (item.pitchHz || '--') + 'Hz · Tilt ' + item.eyeTiltDeg + '°</div>' +
+            '</div>' +
+            '<span class="px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold shrink-0 tabular-nums ' + badgeCls + '">' + item.score + '% ' + item.status.split(' ')[0] + '</span>' +
+          '</div>';
+        }).join('');
+      }
+
+      let waveTick = 0;
+      function loop(ts) {
+        if (!state.lastTs) state.lastTs = ts;
+        const dt = Math.min(0.1, (ts - state.lastTs) / 1000);
+        state.lastTs = ts;
+
+        if (state.mode === 'camera') processRealVideoAndAudio(el.cameraVideo, dt, ts);
+        else if (state.mode === 'video') { processRealVideoAndAudio(el.uploadedVideo, dt, ts); updateVideoTimeLabel(); }
+        else if (state.mode === 'demo') processDemoSimulation(dt);
+
+        if (state.mode !== 'idle') {
+          updateCalibration(ts);
+          computeStressIndex();
+          evaluateFindings(ts);
+          waveTick += dt;
+          if (waveTick > 0.06) {
+            waveTick = 0;
+            state.waveHistory.push(state.dbfs);
+            if (state.waveHistory.length > 70) state.waveHistory.shift();
+          }
+          updateUI(ts);
+          if (state.isRecording) drawExportFrame(ts);
+        }
+
+        drawOverlay(ts);
+        drawWaveform();
+        state.rafId = requestAnimationFrame(loop);
+      }
+
+      function updateDemoButtons() {
+        el.btnSimCalm.className = !state.simStressed
+          ? 'px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-bold cursor-pointer'
+          : 'px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-semibold cursor-pointer';
+        el.btnSimStress.className = state.simStressed
+          ? 'px-2.5 py-1 rounded-lg bg-rose-500 text-white text-[11px] font-bold cursor-pointer'
+          : 'px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-300 text-[11px] font-semibold cursor-pointer';
+      }
+
+      el.btnStartCamera.addEventListener('click', function () { startLiveCamera(state.facingMode); });
+      el.btnStartDemo.addEventListener('click', startDemoMode);
+      el.btnUploadTop.addEventListener('click', function () { el.videoFileInput.click(); });
+      el.btnUploadStart.addEventListener('click', function () { el.videoFileInput.click(); });
+      el.videoFileInput.addEventListener('change', function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (f) loadUploadedVideo(f);
+        e.target.value = '';
+      });
+      el.btnFlipCamera.addEventListener('click', function () { startLiveCamera(state.facingMode === 'user' ? 'environment' : 'user'); });
+      el.btnCalibrate.addEventListener('click', startCalibration);
+      el.btnMarkQuestion.addEventListener('click', logCurrentAnswer);
+      el.btnRecordVideo.addEventListener('click', function () { if (state.isRecording) stopResultRecording(); else startResultRecording(); });
+      el.btnStopFeed.addEventListener('click', stopFeed);
+      el.chkAutoHighlight.addEventListener('change', function () { state.autoHighlight = el.chkAutoHighlight.checked; });
+      el.btnSimCalm.addEventListener('click', function () { state.simStressed = false; updateDemoButtons(); });
+      el.btnSimStress.addEventListener('click', function () { state.simStressed = true; updateDemoButtons(); });
+
+      el.btnClearLog.addEventListener('click', function () {
+        state.logs = []; state.findings = [];
+        renderLogs(); renderFindings();
+        showToast('Cleared logs & findings');
+      });
+
+      el.btnExportLog.addEventListener('click', function () {
+        const blob = new Blob([JSON.stringify({ app: 'KAISER', disclaimer: 'This cue cannot establish deception — deviation vs. personal baseline.', baseline: state.baseline, highlightedFindings: state.findings, entries: state.logs }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'kaiser_session.json';
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast('Exported KAISER JSON');
+      });
+
+      el.btnOpenResearch.addEventListener('click', function () { el.researchModal.classList.remove('hidden'); });
+      el.btnCloseResearch.addEventListener('click', function () { el.researchModal.classList.add('hidden'); });
+      el.researchModal.addEventListener('click', function (e) { if (e.target === el.researchModal) el.researchModal.classList.add('hidden'); });
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      }
+      function median(arr, fallback) {
+        if (!arr || arr.length === 0) return fallback;
+        const s = arr.slice().sort(function (a, b) { return a - b; });
+        return s[Math.floor(s.length / 2)];
+      }
+      function escapeHtml(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('opacity-0', '-translate-y-2');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.toast.classList.add('opacity-0', '-translate-y-2'); }, 2400);
+      }
+
+      window.addEventListener('resize', resizeCanvases);
+      function init() {
+        resizeCanvases();
+        if (window.lucide) window.lucide.createIcons();
+        state.rafId = requestAnimationFrame(loop);
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
+    })();
+  </script>
+</body>
+</html>
