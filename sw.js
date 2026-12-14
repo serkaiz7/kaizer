@@ -1,6 +1,6 @@
 // sw.js — KAISER Offline-First PWA Service Worker (GitHub Pages Subpath-Safe)
 const CACHE_PREFIX = 'kaiser-';
-const SHELL_CACHE = `${CACHE_PREFIX}shell-v13`;
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v14`;
 const MODEL_CACHE = `${CACHE_PREFIX}models-v1`;
 
 const toScopeUrl = (path) => new URL(path, self.registration.scope).href;

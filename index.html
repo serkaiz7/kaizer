@@ -515,9 +515,9 @@
         <!-- Top-Right Score + Multi-Channel Gate -->
         <div class="hud-tr">
           <div class="score-box">
-            <div class="score-k">LOAD INDEX</div>
+            <div class="score-k">RED FLAGS</div>
             <div id="scoreOverlay" class="score-v tabular-nums">--%</div>
-            <div id="channelCountBadge" class="ch-sub tabular-nums">0/4 CH</div>
+            <div id="channelCountBadge" class="ch-sub tabular-nums">0/4 CLUES</div>
           </div>
           <span id="freezeCountdownBadge" class="chip chip-rose hidden tabular-nums">Resuming 3.0s</span>
         </div>
@@ -685,15 +685,22 @@
             <span style="font-size:8px;font-family:var(--mono);color:var(--muted)">REPEATED:</span>
             <div id="repeatedPhrasesList" class="row-gap" style="flex-wrap:wrap"></div>
           </div>
+          <div id="testPromptsRow" style="flex-shrink:0;display:flex;gap:4px;overflow-x:auto;padding-bottom:2px">
+            <button type="button" class="btn-mini" data-test-q="What exact time was it, who saw you, or is there a text/receipt?" style="border-color:rgba(52,211,153,0.5);color:#6EE7B7">1. Ask Proof</button>
+            <button type="button" class="btn-mini" data-test-q="Tell me what happened starting from the end and going backwards." style="border-color:rgba(34,211,238,0.5);color:#67E8F9">2. Backwards</button>
+            <button type="button" class="btn-mini" data-test-q="Who was closest to you, and what happened right before?" style="border-color:rgba(245,158,11,0.5);color:#FCD34D">3. Side Detail</button>
+            <button type="button" class="btn-mini" data-test-q="Walk me through that part one more time with every detail." style="border-color:rgba(167,139,250,0.5);color:#DDD6FE">4. More Detail</button>
+            <button type="button" class="btn-mini" data-test-q="Hold back a fact you know, ask about that time/place first, then compare." style="border-color:rgba(244,63,94,0.5);color:#FDA4AF">5. Fact Check</button>
+          </div>
           <div id="argsList" class="scroll-list">
-            <p style="font-size:11px;color:var(--dim);text-align:center;margin:8px 0">Paste a speaker quote for verbal analysis, or ask <strong>"Who is lying?"</strong> for a live multi-subject comparison.</p>
+            <p style="font-size:11px;color:var(--dim);text-align:center;margin:6px 0">Type what they said (or turn on <strong>Mic</strong>) to check for <strong>real checkable facts</strong> vs. dodging words, or tap a <strong>Test Question</strong> above.<br><span style="font-size:9.5px;color:var(--muted)">Clues show stress &amp; story gaps — no app can 100% prove a lie.</span></p>
           </div>
         </div>
 
         <!-- TAB 4: LIVE 2x2 MULTIMODAL TELEMETRY -->
         <div id="pipTabMetrics" class="grid-2 hidden">
           <div class="sub-card" style="padding:7px">
-            <div class="k-lbl">YIN PITCH &amp; IQR</div>
+            <div class="k-lbl">VOICE PITCH</div>
             <div class="row-gap" style="align-items:baseline">
               <span id="metricPitch" class="v-big tabular-nums">--</span>
               <span style="font-size:9.5px;font-family:var(--mono);color:var(--muted)">Hz</span>
@@ -702,7 +709,7 @@
           </div>
 
           <div class="sub-card" style="padding:7px">
-            <div class="k-lbl">VOICE · PSR · SYL/S</div>
+            <div class="k-lbl">VOLUME &amp; PAUSES</div>
             <div class="row-gap" style="align-items:baseline">
               <span id="metricDbfs" class="v-big tabular-nums">--</span>
               <span style="font-size:9.5px;font-family:var(--mono);color:var(--muted)">dBFS</span>
@@ -715,7 +722,7 @@
           </div>
 
           <div class="sub-card" style="padding:7px">
-            <div class="k-lbl">MOUTH / FACE FLOW</div>
+            <div class="k-lbl">FACE MOVEMENT</div>
             <div class="row-gap" style="align-items:baseline">
               <span id="metricMotion" class="v-big tabular-nums">--</span>
               <span style="font-size:9.5px;font-family:var(--mono);color:var(--muted)">px/fr</span>
@@ -724,7 +731,7 @@
           </div>
 
           <div class="sub-card" style="padding:7px">
-            <div class="k-lbl">BLINK / OCULAR</div>
+            <div class="k-lbl">EYE BLINKS</div>
             <div class="row-gap" style="align-items:baseline">
               <span id="metricEye" class="v-big tabular-nums">--</span>
               <span style="font-size:9.5px;font-family:var(--mono);color:var(--muted)">/min</span>
@@ -807,7 +814,7 @@
       <section class="rail-bar">
         <div class="load-col">
           <div class="row-between" style="font-size:9px;font-family:var(--mono)">
-            <span style="color:var(--muted);flex-shrink:0">LOAD</span>
+            <span style="color:var(--muted);flex-shrink:0">CLUES</span>
             <span id="meterStatusText" class="truncate tabular-nums" style="font-weight:700;color:#E2E8F0">Ready</span>
           </div>
           <div class="load-track"><div id="stressBar" class="load-fill"></div></div>
@@ -818,15 +825,15 @@
             <svg class="ico ico-sm"><use href="#i-eye"/></svg><span class="pip-lbl">FACE</span>
           </button>
           <button id="btnPipFindings" type="button" data-pip="findings" class="pip-btn" style="color:var(--amber)" title="Highlighted Cues">
-            <svg class="ico ico-sm"><use href="#i-spark"/></svg><span class="pip-lbl">CUES</span>
+            <svg class="ico ico-sm"><use href="#i-spark"/></svg><span class="pip-lbl">CLUES</span>
             <span id="findingsCountDot" class="pip-dot hidden" style="background:var(--amber);color:#020617">0</span>
           </button>
           <button id="btnPipArgs" type="button" data-pip="args" class="pip-btn" style="color:#FDA4AF" title="Arguments & Q&A">
-            <svg class="ico ico-sm"><use href="#i-msg"/></svg><span class="pip-lbl">ARGS</span>
+            <svg class="ico ico-sm"><use href="#i-msg"/></svg><span class="pip-lbl">CHECK</span>
             <span id="argsCountDot" class="pip-dot hidden" style="background:var(--rose);color:#FFF">0</span>
           </button>
           <button id="btnPipMetrics" type="button" data-pip="metrics" class="pip-btn" style="color:var(--emerald)" title="Live Acoustic & Ocular Data">
-            <svg class="ico ico-sm"><use href="#i-act"/></svg><span class="pip-lbl">DATA</span>
+            <svg class="ico ico-sm"><use href="#i-act"/></svg><span class="pip-lbl">VOICE</span>
           </button>
           <button id="btnPipLog" type="button" data-pip="log" class="pip-btn" style="color:var(--violet)" title="Summary & Subjects">
             <svg class="ico ico-sm"><use href="#i-list"/></svg><span class="pip-lbl">LOG</span>
@@ -840,10 +847,10 @@
       <!-- 4. BOTTOM 4-BUTTON ACTION BAR -->
       <section class="action-bar">
         <button id="btnCalibrate" type="button" disabled class="act-btn act-cal">
-          <svg class="ico ico-sm"><use href="#i-target"/></svg><span>10s Baseline</span>
+          <svg class="ico ico-sm"><use href="#i-target"/></svg><span>Learn Normal</span>
         </button>
         <button id="btnMarkQuestion" type="button" disabled class="act-btn act-log">
-          <svg class="ico ico-sm"><use href="#i-mark"/></svg><span>Log Answer</span>
+          <svg class="ico ico-sm"><use href="#i-mark"/></svg><span>Save Answer</span>
         </button>
         <button id="btnRecordVideo" type="button" disabled class="act-btn act-rec">
           <svg id="iconRecord" class="ico ico-sm"><use href="#i-rec"/></svg><span id="labelRecord">Rec Video</span>
@@ -948,12 +955,12 @@
         'Ask: "What did you eat for your last meal?"'
       ];
       const PIP_TITLES = {
-        face: 'OFFLINE FACE RECOGNITION & MOTION',
-        findings: 'MULTI-CHANNEL CUES (2+ GATE)',
-        args: 'ARGUMENTS & LIVE Q&A',
-        metrics: 'YIN VOCAL & OCULAR TELEMETRY',
-        log: 'SUMMARY, SUBJECTS & LOG',
-        clip: 'RECORDED RESULT VIDEO'
+        face: 'FACE ZOOM & MATCH',
+        findings: 'WHY? (LIVE CLUES)',
+        args: 'CHECK STORY & TEST IT',
+        metrics: 'VOICE & FACE DETAILS',
+        log: 'SUMMARY & SAVED',
+        clip: 'SAVED VIDEO'
       };
 
       const state = {
@@ -1375,7 +1382,7 @@
 
       function updateAiStatusUI() {
         if (state.mode === 'idle') {
-          if (aiEngine.mpReady) el.statusSubtitle.textContent = 'v11 · ' + (aiEngine.mpWorkerReady ? 'Worker ' : '') + '478-pt + 0-Lag Rec · ' + tier.label;
+          if (aiEngine.mpReady) el.statusSubtitle.textContent = 'v12 · Simple Clues + ' + (aiEngine.mpWorkerReady ? 'Worker ' : '') + '478-pt · ' + tier.label;
           else if (aiEngine.status === 'full') el.statusSubtitle.textContent = 'AI Ready (68-pt + 128-D) · ' + tier.label;
           else if (aiEngine.status === '68pt') el.statusSubtitle.textContent = 'AI 68-pt Active · Loading 128-D...';
           else if (aiEngine.status === 'loading') el.statusSubtitle.textContent = aiEngine.statusDetail;
@@ -3874,11 +3881,17 @@
       // 10. ARGUMENT & SUBJECT-AWARE Q&A ANALYZER
       // ============================================================
       const ARG_RULES = [
-        { id: 'hedging', label: 'Hedging / Soft Framing', regex: /\b(somehow|i think|maybe|kind of|sort of|combination of things|basically|technically|probably|honestly|to be honest|i guess)\b/i, explain: 'Uses qualifiers or vague framing that soften a direct claim.' },
-        { id: 'absolutes', label: 'Absolute / Over-Emphasis', regex: /\b(never|always|of course|100%|i swear|literally|definitely|obviously|everyone knows|nothing at all)\b/i, explain: 'Leans on sweeping absolutes instead of verifiable specifics.' },
-        { id: 'pivot', label: 'Mid-Statement Pivot', regex: /\b(but |however|actually|what i meant|to be fair|except that|on the other hand)\b/i, explain: 'Reframes or walks back the opening assertion mid-sentence.' },
-        { id: 'distancing', label: 'Distancing / Passive Framing', regex: /\b(things had been|it happened|there was|mistakes were|that person|someone else|situation was)\b/i, explain: 'Uses impersonal phrasing that creates distance from personal agency.' }
+        { id: 'hedging', label: 'Careful / Dodging Words', regex: /\b(somehow|i think|maybe|kind of|sort of|combination of things|basically|technically|probably|honestly|to be honest|i guess)\b/i, explain: 'Soft or vague wording that avoids giving a straight answer.' },
+        { id: 'absolutes', label: 'Over-Swearing', regex: /\b(never|always|of course|100%|i swear|literally|definitely|obviously|everyone knows|nothing at all|trust me)\b/i, explain: 'Pushes hard to sound convincing instead of giving checkable facts.' },
+        { id: 'pivot', label: 'Changed Story Mid-Sentence', regex: /\b(but |however|actually|what i meant|to be fair|except that|on the other hand)\b/i, explain: 'Walks back or changes what they just started saying.' },
+        { id: 'distancing', label: 'Distancing Words', regex: /\b(things had been|it happened|there was|mistakes were|that person|someone else|situation was)\b/i, explain: 'Avoids saying "I" and talks around their own role.' }
       ];
+      const VERIFIABLE_PATTERNS = [
+        { k: 'time/date', rx: /\b(\d{1,2}(?::\d{2})?\s?(?:am|pm)|yesterday|today|last night|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)\b/i },
+        { k: 'proof/record', rx: /\b(receipt|text|message|photo|picture|video|call log|email|cctv|camera|bank|ticket|chat|screenshot|gps|location)\b/i },
+        { k: 'place/witness', rx: /\b(at the |in the |went to |with [A-Z][a-z]+|saw [A-Z][a-z]+|called [A-Z][a-z]+|office|store|mall|hospital|school|station|restaurant|house|church)\b/ }
+      ];
+      const SENSORY_RX = /\b(saw|heard|smelled|felt|looked|standing next|behind|in front|on the left|on the right|wearing|holding)\b/i;
       const STOP_WORDS = new Set(['the','and','for','that','with','was','were','this','have','from','they','been','had','but','not','are','you','our','all','just','about','into','very','some','more','still','while','then','than','what','when','where','who','why','how','there','their','them']);
 
       function trackRepeatedPhrases(text) {
@@ -3916,12 +3929,22 @@
 
         const matched = [];
         ARG_RULES.forEach(function (r) { const m = text.match(r.regex); if (m) matched.push({ label: r.label, match: m[0].trim(), explain: r.explain }); });
-        if (text.split(/\s+/).filter(Boolean).length <= 3 && matched.length === 0) {
-          matched.push({ label: 'Minimal / Closed Reply', match: text, explain: 'Very brief reply—watch if a delayed explanation follows.' });
+        const wordsArr = text.split(/\s+/).filter(Boolean);
+        let verifHits = [];
+        VERIFIABLE_PATTERNS.forEach(function (vp) { if (vp.rx.test(text)) verifHits.push(vp.k); });
+        const hasSensory = SENSORY_RX.test(text);
+        if (wordsArr.length >= 8 && verifHits.length === 0) {
+          matched.push({ label: 'No Checkable Facts', match: 'Vague', explain: 'No exact time, place, witness, or proof mentioned — ask for a detail you can verify.' });
+        }
+        if (wordsArr.length <= 3 && matched.length === 0) {
+          matched.push({ label: 'Very Short Answer', match: text, explain: 'Very brief reply — ask them to explain more and watch their reaction.' });
+        }
+        if (verifHits.length > 0 && matched.length === 0) {
+          matched.push({ label: 'Checkable Details Found', match: verifHits.join(', '), explain: 'Includes concrete details (' + verifHits.join(', ') + (hasSensory ? ' + sensory detail' : '') + ') you can double-check.' });
         }
         state.argFlags.unshift({
           text: text, time: timeStr,
-          flags: matched.length ? matched : [{ label: 'Direct Statement', match: 'Neutral', explain: 'No strong hedging, absolute, or pivot markers detected.' }]
+          flags: matched.length ? matched : [{ label: 'Clear & Direct', match: 'Steady', explain: 'Straightforward answer with no dodging words detected.' }]
         });
         if (state.argFlags.length > 20) state.argFlags.pop();
         if (matched.length && state.autoHighlight) {
@@ -4629,18 +4652,18 @@
         state.lastHudMs = nowMs;
         const s = state.stressScore;
         el.scoreOverlay.textContent = s + '%';
-        el.channelCountBadge.textContent = state.activeChannels + '/4 CH';
+        el.channelCountBadge.textContent = state.activeChannels + '/4 CLUES';
         el.stressBar.style.width = s + '%';
 
-        let label = 'CALM / BASELINE', color = 'var(--emerald)';
-        if (s >= 65) { label = 'HIGH DEVIATION'; color = 'var(--rose)'; }
-        else if (s >= 35) { label = 'MODERATE LOAD'; color = 'var(--amber)'; }
+        let label = 'STEADY & NATURAL', color = 'var(--emerald)';
+        if (s >= 65) { label = 'HIGH RED FLAGS'; color = 'var(--rose)'; }
+        else if (s >= 35) { label = 'WORTH CHECKING'; color = 'var(--amber)'; }
         el.stressBar.style.background = color;
         el.verdictPill.style.borderColor = color;
         el.verdictDot.style.background = color;
         el.verdictLabel.style.color = color;
-        el.verdictLabel.textContent = state.calibrating ? 'CALIBRATING' : label;
-        el.meterStatusText.textContent = s + '% · ' + state.activeChannels + '/4 CH';
+        el.verdictLabel.textContent = state.calibrating ? 'LEARNING NORMAL...' : label;
+        el.meterStatusText.textContent = (s >= 65 ? 'Red Flags ' : (s >= 35 ? 'Check ' : 'Steady ')) + s + '% · ' + state.activeChannels + '/4';
 
         if (state.freezeUntilMs > nowMs && state.mode === 'video') {
           el.freezeFrameBadge.classList.remove('hidden');
@@ -4785,13 +4808,14 @@
         const act = getActiveSubject();
         exportCtx.fillStyle = '#FFF';
         exportCtx.font = compact ? 'bold 11px monospace' : 'bold 14px monospace';
-        exportCtx.fillText('KAISER · ' + (act ? act.name.toUpperCase() : 'PERSON 1') + ' · LOAD ' + state.stressScore + '% (' + state.activeChannels + '/4)', 10, vhArea + (compact ? 22 : 26));
+        const expTag = state.stressScore >= 65 ? 'RED FLAGS' : (state.stressScore >= 35 ? 'CHECK' : 'STEADY');
+        exportCtx.fillText('KAISER · ' + (act ? act.name.toUpperCase() : 'PERSON 1') + ' · ' + expTag + ' ' + state.stressScore + '% (' + state.activeChannels + '/4)', 10, vhArea + (compact ? 22 : 26));
         exportCtx.fillStyle = '#CBD5E1';
         exportCtx.font = compact ? '10px monospace' : '12px monospace';
-        exportCtx.fillText('Pitch:' + (state.pitchHz || '--') + 'Hz  PSR:' + state.psrPct + '%  Rate:' + state.syllableRate + '/s  Mot:' + state.motionPx.toFixed(1), 10, vhArea + (compact ? 42 : 50));
+        exportCtx.fillText('Voice:' + (state.pitchHz || '--') + 'Hz  Pauses:' + state.psrPct + '%  Speed:' + state.syllableRate + '/s  Face:' + state.motionPx.toFixed(1), 10, vhArea + (compact ? 42 : 50));
         exportCtx.fillStyle = '#94A3B8';
         exportCtx.font = compact ? '9px sans-serif' : '11px sans-serif';
-        exportCtx.fillText('Cognitive load deviation vs. baseline — not proof of lying.', 10, vhArea + (compact ? 60 : 72));
+        exportCtx.fillText('Stress & story clues — no app can 100% prove a lie.', 10, vhArea + (compact ? 60 : 72));
       }
 
       function beginRecorderStream() {
@@ -4835,7 +4859,7 @@
             if (state.lastRecordedUrl) URL.revokeObjectURL(state.lastRecordedUrl);
             const url = URL.createObjectURL(blob);
             state.lastRecordedUrl = url;
-            const fname = 'kaiser_v11_' + new Date().toISOString().slice(11, 19).replace(/:/g, '-') + '.' + ext;
+            const fname = 'kaiser_v12_' + new Date().toISOString().slice(11, 19).replace(/:/g, '-') + '.' + ext;
             const kb = Math.max(1, Math.round(blob.size / 1024));
             el.recordedMeta.textContent = fname + ' · ' + kb + ' KB';
             el.btnDownloadRecorded.href = url; el.btnDownloadRecorded.download = fname;
@@ -5057,6 +5081,20 @@
         showToast('Logged: ' + state.stressScore + '% (' + state.activeChannels + '/4 CH)');
       });
       el.btnRecordVideo.addEventListener('click', function () { if (state.isRecording) stopResultRecording(); else startResultRecording(); });
+      document.querySelectorAll('[data-test-q]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const qText = btn.getAttribute('data-test-q') || '';
+          if (!qText) return;
+          if (el.questionInput) el.questionInput.value = qText;
+          state.argFlags.unshift({
+            text: qText,
+            time: state.mode === 'video' ? formatMMSS(el.uploadedVideo.currentTime || 0) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            flags: [{ label: 'Ask This Follow-Up', match: btn.textContent.trim(), explain: 'Ask this out loud, then watch if their voice, pauses, or story shift.' }]
+          });
+          renderArgs();
+          showToast('Test question ready — ask it and watch their clues!');
+        });
+      });
       el.btnStopFeed.addEventListener('click', stopFeed);
       el.chkAutoHighlight.addEventListener('change', function () { state.autoHighlight = el.chkAutoHighlight.checked; });
       el.chkFreezeSpotlight.addEventListener('change', function () { state.freezeSpotlight = el.chkFreezeSpotlight.checked; });
